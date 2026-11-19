@@ -1,4 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'design.dart';
 
 /// Six built-in theme presets. Material You dynamic color is applied on top when
 /// the device supports it and the user enables it.
@@ -17,7 +20,7 @@ const List<ThemePreset> kThemePresets = <ThemePreset>[
   ThemePreset('石墨灰', Color(0xFF607D8B)),
 ];
 
-const double kRadius = 20;
+const double kRadius = AppRadius.card;
 
 ThemeData buildAppTheme({required Color seed, required Brightness brightness}) {
   final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
@@ -26,16 +29,24 @@ ThemeData buildAppTheme({required Color seed, required Brightness brightness}) {
 
 ThemeData buildFromScheme(ColorScheme scheme) {
   final isDark = scheme.brightness == Brightness.dark;
-  final cardColor = isDark ? const Color(0xFF171B22) : scheme.surfaceContainerLow;
+  final cardColor = isDark ? const Color(0xFF14181F) : scheme.surface;
   final fieldColor =
       isDark ? const Color(0xFF1D232C) : scheme.surfaceContainerHighest.withValues(alpha: 0.55);
   final base = ThemeData(useMaterial3: true, colorScheme: scheme);
   return base.copyWith(
-    scaffoldBackgroundColor: isDark ? const Color(0xFF0E1116) : scheme.surface,
+    scaffoldBackgroundColor: isDark ? const Color(0xFF0B0D12) : const Color(0xFFF5F6FA),
     cardTheme: CardThemeData(
       elevation: 0,
       color: cardColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius)),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kRadius),
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.07)
+              : scheme.outlineVariant.withValues(alpha: 0.42),
+        ),
+      ),
       margin: EdgeInsets.zero,
     ),
     appBarTheme: AppBarTheme(
@@ -43,13 +54,16 @@ ThemeData buildFromScheme(ColorScheme scheme) {
       elevation: 0,
       centerTitle: false,
       foregroundColor: scheme.onSurface,
+      systemOverlayStyle:
+          isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       titleTextStyle: base.textTheme.titleLarge?.copyWith(
         fontWeight: FontWeight.w800,
+        letterSpacing: -0.2,
         color: scheme.onSurface,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 68,
+      height: 70,
       backgroundColor: isDark ? const Color(0xFF12161C) : scheme.surfaceContainer,
       indicatorColor: scheme.primary.withValues(alpha: 0.18),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

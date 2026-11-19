@@ -1,16 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/design.dart';
 import '../../models/connection_state.dart';
+import '../../models/log_entry.dart';
 import '../../models/node.dart';
 import '../../models/protocol_type.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/credential_providers.dart';
 import '../../providers/session_providers.dart';
+import '../../providers/traffic_providers.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/connect_button.dart';
-import '../../widgets/current_node_card.dart';
-import '../../widgets/speed_indicator.dart';
+import '../../widgets/country_flag.dart';
+import '../../widgets/delay_indicator.dart';
+import '../../widgets/speed_stat_card.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
 import '../settings/settings_view.dart';
 
@@ -19,76 +23,334 @@ class DashboardView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final snapshot = ref.watch(connectionProvider);
     final protocol = ref.watch(protocolProvider);
     final node = ref.watch(selectedNodeProvider);
     final session = ref.watch(sessionProvider);
     final credential = ref.watch(vpnCredentialProvider);
+    final traffic = ref.watch(trafficHistoryProvider);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 900;
-        return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: wide ? 1040 : 620),
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                wide ? 28 : 20,
-                18,
-                wide ? 28 : 20,
-                28,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+          children: [
+            _Header(email: session.email, usingCache: session.usingCache),
+            if (!credential.loading && !credential.hasPassword) ...[
+              const SizedBox(height: 12),
+              _UnlockBanner(onTap: () => showVpnUnlockSheet(context)),
+            ],
+            const SizedBox(height: 16),
+            _ConnectionHero(
+              snapshot: snapshot,
+              node: node,
+              protocol: protocol,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 148,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SpeedStatCard(
+                      label: '上传',
+                      icon: Icons.arrow_upward_rounded,
+                      color: AppColors.info,
+                      bytesPerSec: snapshot.uploadBytesPerSec,
+                      totalBytes: traffic.totalUploadBytes,
+                      history: traffic.upload,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SpeedStatCard(
+                      label: '下载',
+                      icon: Icons.arrow_downward_rounded,
+                      color: AppColors.connected,
+                      bytesPerSec: snapshot.downloadBytesPerSec,
+                      totalBytes: traffic.totalDownloadBytes,
+                      history: traffic.download,
+                    ),
+                  ),
+                ],
               ),
-              children: [
-                _Header(email: session.email, usingCache: session.usingCache),
-                if (!credential.loading && !credential.hasPassword) ...[
-                  const SizedBox(height: 14),
-                  _UnlockBanner(
-                    onTap: () => showVpnUnlockSheet(context),
+            ),
+            const SizedBox(height: 12),
+            const _RecentActivity(),
+            const SizedBox(height: 16),
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.shield_outlined,
+                    size: 12,
+                    color: Theme.of(context).colorScheme.outline,
                   ),
-                ],
-                SizedBox(height: wide ? 26 : 18),
-                if (wide)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 5, child: _HeroColumn(snapshot: snapshot)),
-                      const SizedBox(width: 24),
-                      Expanded(
-                        flex: 4,
-                        child: _SideColumn(
-                          snapshot: snapshot,
-                          protocol: protocol,
-                          node: node,
-                        ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      session.usingCache
+                          ? '显示本地缓存节点，联网后会自动刷新'
+                          : '节点由 FlowVPN 账号实时下发',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Theme.of(context).colorScheme.outline,
                       ),
-                    ],
-                  )
-                else ...[
-                  _HeroColumn(snapshot: snapshot),
-                  const SizedBox(height: 18),
-                  _SideColumn(
-                    snapshot: snapshot,
-                    protocol: protocol,
-                    node: node,
+                    ),
                   ),
                 ],
-                const SizedBox(height: 16),
-                Center(
-                  child: Text(
-                    session.usingCache
-                        ? '当前显示本地缓存节点，联网后会自动刷新'
-                        : '节点由 FlowVPN 账号实时下发',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.outline,
-                        ),
-                  ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RecentActivity extends ConsumerWidget {
+  const _RecentActivity();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final logs = ref.watch(logProvider);
+    final recent = logs.reversed
+        .where((entry) => !_isManagementNoise(entry.message))
+        .take(3)
+        .toList(growable: false);
+    return AppCard(
+      onTap: () => ref.read(tabIndexProvider.notifier).set(3),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppCardHeader(
+            icon: Icons.history_rounded,
+            title: '最近活动',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '全部',
+                  style: TextStyle(fontSize: 10.5, color: scheme.outline),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: scheme.outline,
                 ),
               ],
             ),
           ),
-        );
-      },
+          const SizedBox(height: 9),
+          if (recent.isEmpty)
+            Text(
+              '暂无活动。连接后会在这里显示隧道日志。',
+              style: TextStyle(
+                fontSize: 11,
+                color: scheme.outline,
+                height: 1.4,
+              ),
+            )
+          else
+            for (var i = 0; i < recent.length; i++) ...[
+              if (i > 0) const SizedBox(height: 7),
+              _ActivityRow(entry: recent[i]),
+            ],
+        ],
+      ),
+    );
+  }
+
+  /// Raw management chatter belongs in the log tab, not on the dashboard.
+  static bool _isManagementNoise(String message) {
+    return message.startsWith('MANAGEMENT:') ||
+        message.startsWith('Debug state info') ||
+        message.startsWith('Protocol options:') ||
+        message.startsWith('Timers:');
+  }
+}
+
+class _ActivityRow extends StatelessWidget {
+  const _ActivityRow({required this.entry});
+
+  final LogEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = switch (entry.level) {
+      LogLevel.debug => const Color(0xFF90A4AE),
+      LogLevel.info => AppColors.info,
+      LogLevel.warning => AppColors.warning,
+      LogLevel.error => AppColors.danger,
+    };
+    return Row(
+      children: [
+        Container(
+          width: 6,
+          height: 6,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 58,
+          child: Text(
+            entry.timeText,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 9.5,
+              color: scheme.outline,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            '${entry.source} · ${entry.message}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              color: scheme.onSurfaceVariant,
+              height: 1.3,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.email, required this.usingCache});
+
+  final String email;
+  final bool usingCache;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final brand = strongAccent(context);
+    return Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(brand, Colors.white, 0.16)!,
+                brand,
+                Color.lerp(brand, Colors.black, 0.22)!,
+              ],
+            ),
+          ),
+          alignment: Alignment.center,
+          child: const Icon(Icons.waves_rounded, color: Colors.white, size: 23),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'F1ow',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
+                          height: 1.1,
+                        ),
+                  ),
+                  const SizedBox(width: 7),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      '0.1',
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (email.isNotEmpty)
+                Text(
+                  usingCache ? '$email · 离线' : email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.3,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        _HeaderAction(
+          icon: Icons.settings_outlined,
+          tooltip: '设置',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SettingsView()),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeaderAction extends StatelessWidget {
+  const _HeaderAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: PressableScale(
+        pressedScale: 0.92,
+        child: Material(
+          color: appToneColor(context),
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -103,8 +365,8 @@ class _UnlockBanner extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 420),
-      curve: Curves.easeOutCubic,
+      duration: AppMotion.slow,
+      curve: AppMotion.enter,
       builder: (context, value, child) => Opacity(
         opacity: value,
         child: Transform.translate(
@@ -112,372 +374,351 @@ class _UnlockBanner extends StatelessWidget {
           child: child,
         ),
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(kRadius),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(kRadius),
-          child: Ink(
-            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(kRadius),
-              gradient: LinearGradient(
-                colors: [
-                  scheme.primary.withValues(alpha: 0.16),
-                  scheme.tertiary.withValues(alpha: 0.10),
+      child: AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+        gradient: LinearGradient(
+          colors: [
+            scheme.primary.withValues(alpha: 0.12),
+            scheme.tertiary.withValues(alpha: 0.05),
+          ],
+        ),
+        border: BorderSide(color: scheme.primary.withValues(alpha: 0.18)),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: scheme.primary.withValues(alpha: 0.14),
+              ),
+              child: Icon(Icons.key_rounded, color: scheme.primary, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '最后一步：完成一次验证',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    '选一张图片即可获取连接密码',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
-              border: Border.all(
-                color: scheme.primary.withValues(alpha: 0.24),
-              ),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: scheme.primary.withValues(alpha: 0.16),
-                  ),
-                  child: Icon(Icons.key_rounded, color: scheme.primary, size: 21),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '最后一步：完成一次验证',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '选一张图片即可自动获取连接密码，之后一键连接',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: scheme.primary),
-              ],
-            ),
-          ),
+            Icon(Icons.chevron_right_rounded, color: scheme.primary, size: 20),
+          ],
         ),
       ),
     );
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.email, required this.usingCache});
-
-  final String email;
-  final bool usingCache;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final initial = email.trim().isEmpty ? 'F' : email.trim()[0].toUpperCase();
-    final showInitial = RegExp('[A-Za-z]').hasMatch(initial);
-    return Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
-            gradient: LinearGradient(colors: [scheme.primary, scheme.tertiary]),
-          ),
-          alignment: Alignment.center,
-          child: const Icon(Icons.waves_rounded, color: Colors.white, size: 25),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'F1ow',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.2,
-                    ),
-              ),
-              if (email.isNotEmpty)
-                Text(
-                  usingCache ? '$email · 离线缓存' : email,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                ),
-            ],
-          ),
-        ),
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: scheme.primaryContainer,
-          ),
-          alignment: Alignment.center,
-          child: showInitial
-              ? Text(
-                  initial,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onPrimaryContainer,
-                  ),
-                )
-              : Icon(Icons.person_rounded, color: scheme.onPrimaryContainer, size: 20),
-        ),
-        const SizedBox(width: 4),
-        IconButton(
-          tooltip: '设置',
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const SettingsView()),
-          ),
-          icon: const Icon(Icons.settings_outlined),
-        ),
-      ],
-    );
-  }
-}
-
-class _HeroColumn extends StatelessWidget {
-  const _HeroColumn({required this.snapshot});
-
-  final ConnectionSnapshot snapshot;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final statusColor = switch (snapshot.status) {
-      ConnectionStatus.connected => const Color(0xFF43A047),
-      ConnectionStatus.error => scheme.error,
-      ConnectionStatus.unverified => const Color(0xFFF9A825),
-      _ => scheme.onSurface,
-    };
-    return Column(
-      children: [
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 240),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.12),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          ),
-          child: Text(
-            snapshot.labelZh,
-            key: ValueKey(snapshot.status),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: statusColor,
-                  letterSpacing: 0.5,
-                ),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          child: snapshot.message.isEmpty
-              ? const SizedBox(height: 10)
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-                  child: Text(
-                    snapshot.message,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                  ),
-                ),
-        ),
-        const SizedBox(height: 6),
-        const Center(child: ConnectButton()),
-        const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-            child: SpeedIndicator(
-              uploadBytesPerSec: snapshot.uploadBytesPerSec,
-              downloadBytesPerSec: snapshot.downloadBytesPerSec,
-              duration: snapshot.duration,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SideColumn extends ConsumerWidget {
-  const _SideColumn({
+class _ConnectionHero extends ConsumerWidget {
+  const _ConnectionHero({
     required this.snapshot,
-    required this.protocol,
     required this.node,
+    required this.protocol,
   });
 
   final ConnectionSnapshot snapshot;
-  final ProtocolType protocol;
   final VpnNode? node;
+  final ProtocolType protocol;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      children: [
-        _ProtocolCard(protocol: protocol),
-        const SizedBox(height: 12),
-        CurrentNodeCard(
-          node: node,
-          protocol: protocol,
-          statusLabel: snapshot.labelZh,
-          onTap: () => ref.read(tabIndexProvider.notifier).set(1),
-        ),
-        if (node == null) ...[
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.cloud_sync_outlined,
-                    color: Theme.of(context).colorScheme.outline,
+    final scheme = Theme.of(context).colorScheme;
+    final statusColor = switch (snapshot.status) {
+      ConnectionStatus.connected => AppColors.connected,
+      ConnectionStatus.error => AppColors.danger,
+      ConnectionStatus.unverified => AppColors.warning,
+      ConnectionStatus.connecting ||
+      ConnectionStatus.reconnecting =>
+        scheme.primary,
+      _ => scheme.onSurfaceVariant,
+    };
+    // Idle keeps the brand colour in the wash; grey is reserved for the dot,
+    // which keeps the card from looking disabled.
+    final accent = switch (snapshot.status) {
+      ConnectionStatus.connected => AppColors.connected,
+      ConnectionStatus.error => AppColors.danger,
+      ConnectionStatus.unverified => AppColors.warning,
+      _ => scheme.primary,
+    };
+    final live = snapshot.status == ConnectionStatus.connected ||
+        snapshot.busy;
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          accent.withValues(alpha: 0.11),
+          appCardColor(context),
+          appCardColor(context),
+        ],
+        stops: const [0, 0.55, 1],
+      ),
+      border: BorderSide(color: accent.withValues(alpha: 0.18)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                _StatusPill(
+                  label: snapshot.labelZh,
+                  color: statusColor,
+                  live: live,
+                ),
+                const Spacer(),
+                AppChip(
+                  label: protocol.label,
+                  icon: protocol.icon,
+                  dense: true,
+                  onTap: () => _pickProtocol(context, ref, protocol),
+                  trailing: Icon(
+                    Icons.expand_more_rounded,
+                    size: 14,
+                    color: scheme.onSurfaceVariant,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '正在等待节点列表，或账号暂时没有可用节点。',
-                      style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            ConnectButton(size: 184),
+            AnimatedSize(
+              duration: AppMotion.normal,
+              curve: AppMotion.enter,
+              child: snapshot.message.isEmpty
+                  ? const SizedBox(height: 4)
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+                      child: AnimatedSwitcher(
+                        duration: AppMotion.normal,
+                        child: Text(
+                          snapshot.message,
+                          key: ValueKey(snapshot.message),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1.35,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+            ),
+            const SizedBox(height: 10),
+            _NodeTile(
+              node: node,
+              onTap: () => ref.read(tabIndexProvider.notifier).set(1),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({
+    required this.label,
+    required this.color,
+    required this.live,
+  });
+
+  final String label;
+  final Color color;
+  final bool live;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: color.withValues(alpha: 0.16)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PulseDot(color: color, active: live, size: 7),
+          const SizedBox(width: 7),
+          AnimatedSwitcher(
+            duration: AppMotion.normal,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.25),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: Text(
+              label,
+              key: ValueKey(label),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+                letterSpacing: 0.2,
               ),
             ),
           ),
         ],
-      ],
+      ),
     );
   }
 }
 
-class _ProtocolCard extends ConsumerWidget {
-  final ProtocolType protocol;
-  const _ProtocolCard({required this.protocol});
+class _NodeTile extends StatelessWidget {
+  const _NodeTile({required this.node, required this.onTap});
+
+  final VpnNode? node;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
+    final n = node;
+    return Material(
+      color: appToneColor(context),
+      borderRadius: BorderRadius.circular(AppRadius.block),
       child: InkWell(
-        borderRadius: BorderRadius.circular(kRadius),
-        onTap: () => _pick(context, ref),
+        borderRadius: BorderRadius.circular(AppRadius.block),
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(9, 8, 8, 8),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: scheme.primaryContainer,
-                ),
-                child: Icon(protocol.icon, color: scheme.onPrimaryContainer, size: 21),
+              CountryFlag(
+                code: n?.countryCode ?? '?',
+                size: 38,
+                radius: 12,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('连接协议', style: Theme.of(context).textTheme.bodySmall),
                     Text(
-                      protocol.label,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                      n?.name ?? '未选择节点',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      n?.host ?? '点击选择节点',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.expand_more_rounded, color: scheme.outline),
+              if (n != null) DelayIndicator(node: n),
+              const SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded, color: scheme.outline, size: 20),
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  void _pick(BuildContext context, WidgetRef ref) {
-    final available = ProtocolType.values
-        .where((p) => p != ProtocolType.wireguard)
-        .toList(growable: false);
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) {
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                  child: Row(
-                    children: [
-                      Text(
-                        '选择协议',
-                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+void _pickProtocol(
+  BuildContext context,
+  WidgetRef ref,
+  ProtocolType current,
+) {
+  final available = ProtocolType.values
+      .where((p) => p != ProtocolType.wireguard)
+      .toList(growable: false);
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) {
+      final scheme = Theme.of(ctx).colorScheme;
+      return SafeArea(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                child: Row(
+                  children: [
+                    Text(
+                      '选择协议',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: scheme.onSurface,
                       ),
-                      const Spacer(),
-                      Text(
-                        '可随时切换',
-                        style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(ctx).colorScheme.outline,
-                            ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '可随时切换',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.outline,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                for (final p in available)
-                  ListTile(
-                    leading: Icon(p.icon),
-                    title: Text(p.label),
-                    subtitle: Text(p.subtitle),
-                    trailing: p == protocol
-                        ? Icon(
-                            Icons.check_circle_rounded,
-                            color: Theme.of(ctx).colorScheme.primary,
-                          )
-                        : null,
-                    onTap: () {
-                      ref.read(protocolProvider.notifier).set(p);
-                      Navigator.of(ctx).pop();
-                    },
-                  ),
-                const SizedBox(height: 8),
-              ],
-            ),
+              ),
+              for (final p in available)
+                ListTile(
+                  leading: Icon(p.icon),
+                  title: Text(p.label),
+                  subtitle: Text(p.subtitle),
+                  trailing: p == current
+                      ? Icon(
+                          Icons.check_circle_rounded,
+                          color: scheme.primary,
+                        )
+                      : null,
+                  onTap: () {
+                    ref.read(protocolProvider.notifier).set(p);
+                    Navigator.of(ctx).pop();
+                  },
+                ),
+              const SizedBox(height: 8),
+            ],
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
+    },
+  );
 }

@@ -310,10 +310,14 @@ class OpenVPNBackend extends BaseBackend {
     final duration = status.connectedOn == null
         ? snapshot.duration
         : DateTime.now().difference(status.connectedOn!);
+    final totalIn = int.tryParse(status.byteIn ?? '') ?? 0;
+    final totalOut = int.tryParse(status.byteOut ?? '') ?? 0;
     emit(snapshot.copyWith(
       duration: duration.isNegative ? Duration.zero : duration,
       uploadBytesPerSec: status.speedOut ?? 0,
       downloadBytesPerSec: status.speedIn ?? 0,
+      totalUploadBytes: totalOut,
+      totalDownloadBytes: totalIn,
     ));
   }
 

@@ -12,20 +12,18 @@ void main() {
     expect(find.text('F1ow'), findsWidgets);
     expect(find.text('仪表盘'), findsWidgets);
 
-    final nav = find.byType(NavigationBar);
-
     // switch to 节点
-    await tester.tap(find.descendant(of: nav, matching: find.text('节点')));
+    await tester.tap(find.text('节点').last);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('搜索节点 / 国家 / 主机'), findsWidgets);
 
     // switch to 配置
-    await tester.tap(find.descendant(of: nav, matching: find.text('配置')));
+    await tester.tap(find.text('配置').last);
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('暂无配置'), findsWidgets);
+    expect(find.text('还没有配置'), findsWidgets);
 
     // switch to 日志
-    await tester.tap(find.descendant(of: nav, matching: find.text('日志')));
+    await tester.tap(find.text('日志').last);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('暂无日志'), findsWidgets);
   });

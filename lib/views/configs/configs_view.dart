@@ -4,11 +4,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/design.dart';
 import '../../models/app_config.dart';
 import '../../models/protocol_type.dart';
 import '../../providers/app_providers.dart';
 import '../../services/config_parsers.dart';
 import '../../services/ikev2_profile_parser.dart';
+import '../../widgets/app_card.dart';
 
 class ConfigsView extends ConsumerWidget {
   const ConfigsView({super.key});
@@ -20,58 +22,153 @@ class ConfigsView extends ConsumerWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 2),
           child: Row(
             children: [
-              Text('配置', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '配置',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.3,
+                        ),
+                  ),
+                  Text(
+                    '${configs.length} 个本地配置',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
               const Spacer(),
-              FilledButton.tonalIcon(
-                onPressed: () => _import(context, ref),
-                icon: const Icon(Icons.file_open_outlined, size: 18),
-                label: const Text('导入'),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
+              if (configs.isNotEmpty) ...[
+                IconButton(
+                  tooltip: '手动填写',
                   onPressed: () => _manualAdd(context, ref),
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('手动填写'),
+                  icon: const Icon(Icons.edit_note_rounded, size: 20),
+                  style: IconButton.styleFrom(
+                    backgroundColor: scheme.surfaceContainerHighest
+                        .withValues(alpha: 0.55),
+                    foregroundColor: scheme.onSurfaceVariant,
+                    minimumSize: const Size.square(38),
+                    fixedSize: const Size.square(38),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                FilledButton.tonalIcon(
+                  onPressed: () => _import(context, ref),
+                  icon: const Icon(Icons.file_open_outlined, size: 18),
+                  label: const Text('导入'),
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Expanded(
           child: configs.isEmpty
               ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.folder_open_outlined, size: 56, color: scheme.outline),
-                        const SizedBox(height: 12),
-                        Text('暂无配置', style: Theme.of(context).textTheme.titleMedium),
-                        const SizedBox(height: 6),
-                        Text(
-                          '支持导入 .conf（WireGuard）/ .ovpn（OpenVPN）/ .json（IKEv2 ss.php profile）。\n'
-                          '本项目不使用 Mihomo/Clash 内核，不支持把 Clash 订阅 YAML 当作可连接配置。',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.outline),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: AppCard(
+                        padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            scheme.primary.withValues(alpha: 0.06),
+                            appCardColor(context),
+                          ],
                         ),
-                      ],
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 62,
+                              height: 62,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                color: scheme.primary.withValues(alpha: 0.12),
+                              ),
+                              child: Icon(
+                                Icons.folder_open_rounded,
+                                size: 30,
+                                color: scheme.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              '还没有配置',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              '导入 .ovpn / .conf / .json，或手动填写服务器信息。',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.45,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    onPressed: () => _import(context, ref),
+                                    icon: const Icon(
+                                      Icons.file_open_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text('导入文件'),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: FilledButton.tonalIcon(
+                                    onPressed: () =>
+                                        _manualAdd(context, ref),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text('手动填写'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              'Clash 订阅 YAML 不能直接作为隧道配置连接',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: scheme.outline,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
                   itemCount: configs.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, i) {

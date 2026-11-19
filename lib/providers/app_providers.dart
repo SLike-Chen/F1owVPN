@@ -13,8 +13,10 @@ import '../models/node.dart';
 import '../models/protocol_type.dart';
 import '../models/tunnel_config.dart';
 import '../services/network_probe.dart';
+import '../services/log_redaction.dart';
 import '../services/speed_meter.dart';
 import '../services/storage_service.dart';
+import 'traffic_providers.dart';
 
 final storageServiceProvider = Provider<StorageService>((ref) => StorageService());
 
@@ -28,9 +30,15 @@ class LogController extends Notifier<List<LogEntry>> {
   List<LogEntry> build() => <LogEntry>[];
 
   void add(LogLevel level, String source, String message) {
+    final safeMessage = redactLogMessage(message);
     final next = [
       ...state,
-      LogEntry(time: DateTime.now(), level: level, source: source, message: message),
+      LogEntry(
+        time: DateTime.now(),
+        level: level,
+        source: source,
+        message: safeMessage,
+      ),
     ];
     state = next.length > 800 ? next.sublist(next.length - 800) : next;
   }
@@ -294,16 +302,37 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     await backend.connect();
     // ensure the final state is reflected deterministically (stream delivery is async)
     state = backend.snapshot;
-    // real byte-rate sampling for transports that expose counters (TLS tunnels)
-    if (backend is TunnelStats) {
-      final TunnelStats stats = backend as TunnelStats;
-      _meter = SpeedMeter();
-      _statTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        final s = _meter!.sample(stats.uploadBytes, stats.downloadBytes, DateTime.now());
+    ref.read(trafficHistoryProvider.notifier).reset();
+    // One-second sampling drives both the live figures and the dashboard chart.
+    // OpenVPN reports its own rates; counter-based tunnels are converted here.
+    _meter = SpeedMeter();
+    _statTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (backend is TunnelStats) {
+        final TunnelStats stats = backend as TunnelStats;
+        final s = _meter!.sample(
+          stats.uploadBytes,
+          stats.downloadBytes,
+          DateTime.now(),
+        );
         state = state.copyWith(
-            uploadBytesPerSec: s.upBps, downloadBytesPerSec: s.downBps);
-      });
-    }
+          uploadBytesPerSec: s.upBps,
+          downloadBytesPerSec: s.downBps,
+          totalUploadBytes: stats.uploadBytes,
+          totalDownloadBytes: stats.downloadBytes,
+        );
+      }
+      final current = state;
+      if (current.status != ConnectionStatus.connected) return;
+      ref.read(trafficHistoryProvider.notifier).record(
+            uploadBytesPerSec: current.uploadBytesPerSec,
+            downloadBytesPerSec: current.downloadBytesPerSec,
+            totalUploadBytes:
+                current.totalUploadBytes > 0 ? current.totalUploadBytes : null,
+            totalDownloadBytes: current.totalDownloadBytes > 0
+                ? current.totalDownloadBytes
+                : null,
+          );
+    });
   }
 
   Future<void> disconnect() async {
@@ -311,6 +340,12 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     _statTimer?.cancel();
     _statTimer = null;
     _meter = null;
+    ref.read(trafficHistoryProvider.notifier).record(
+          uploadBytesPerSec: 0,
+          downloadBytesPerSec: 0,
+          totalUploadBytes: state.totalUploadBytes,
+          totalDownloadBytes: state.totalDownloadBytes,
+        );
     state = _backend?.snapshot ?? ConnectionSnapshot.idle;
   }
 

@@ -4,14 +4,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme/design.dart';
 import '../models/connection_state.dart';
 import '../models/protocol_type.dart';
 import '../providers/app_providers.dart';
 import '../providers/credential_providers.dart';
 import '../views/onboarding/vpn_unlock_sheet.dart';
+import 'app_card.dart';
 
+/// The primary action: a breathing gradient blob that morphs from a circle
+/// into a nine-lobed "cookie" once the tunnel is up.
 class ConnectButton extends ConsumerStatefulWidget {
-  const ConnectButton({super.key});
+  const ConnectButton({super.key, this.size = 196});
+
+  final double size;
 
   @override
   ConsumerState<ConnectButton> createState() => _ConnectButtonState();
@@ -21,15 +27,19 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     with TickerProviderStateMixin {
   late final AnimationController _breath = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 3200),
+    duration: const Duration(milliseconds: 3600),
   )..repeat(reverse: true);
   late final AnimationController _spin = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    duration: const Duration(milliseconds: 1500),
+  );
+  late final AnimationController _morph = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 760),
   );
   late final AnimationController _burst = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 700),
+    duration: const Duration(milliseconds: 760),
   );
   bool _pressed = false;
 
@@ -39,12 +49,16 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     _burst.addStatusListener((status) {
       if (status == AnimationStatus.completed) _burst.reset();
     });
+    final connected =
+        ref.read(connectionProvider).status == ConnectionStatus.connected;
+    _morph.value = connected ? 1 : 0;
   }
 
   @override
   void dispose() {
     _breath.dispose();
     _spin.dispose();
+    _morph.dispose();
     _burst.dispose();
     super.dispose();
   }
@@ -53,208 +67,337 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
   Widget build(BuildContext context) {
     final snapshot = ref.watch(connectionProvider);
     ref.listen(connectionProvider, (previous, next) {
-      if (previous?.status != next.status &&
-          next.status == ConnectionStatus.connected) {
+      if (previous?.status == next.status) return;
+      _morph.animateTo(
+        next.status == ConnectionStatus.connected ? 1 : 0,
+        curve: next.status == ConnectionStatus.connected
+            ? AppMotion.spring
+            : AppMotion.enter,
+      );
+      if (next.status == ConnectionStatus.connected) {
         _burst.forward(from: 0);
         HapticFeedback.mediumImpact();
       }
     });
 
-    final scheme = Theme.of(context).colorScheme;
     final connected = snapshot.status == ConnectionStatus.connected;
     final unverified = snapshot.status == ConnectionStatus.unverified;
-    final busy = snapshot.busy || snapshot.status == ConnectionStatus.connecting;
+    final busy = snapshot.busy;
 
     if (busy) {
       if (!_spin.isAnimating) _spin.repeat();
-    } else {
-      if (_spin.isAnimating) {
-        _spin.stop();
-        _spin.value = 0;
-      }
+    } else if (_spin.isAnimating) {
+      _spin.stop();
+      _spin.value = 0;
     }
 
-    final Color color = switch (snapshot.status) {
-      ConnectionStatus.connected => const Color(0xFF2E9E63),
-      ConnectionStatus.error => const Color(0xFFE05252),
-      ConnectionStatus.unverified => const Color(0xFFF2A33A),
-      ConnectionStatus.connecting || ConnectionStatus.reconnecting => scheme.primary,
-      _ => scheme.primary,
+    final color = switch (snapshot.status) {
+      ConnectionStatus.connected => AppColors.connected,
+      ConnectionStatus.error => AppColors.danger,
+      ConnectionStatus.unverified => AppColors.warning,
+      _ => strongAccent(context),
     };
 
-    final String label = switch (snapshot.status) {
+    final label = switch (snapshot.status) {
       ConnectionStatus.connected => '断开',
       ConnectionStatus.connecting => '取消',
       ConnectionStatus.disconnecting => '断开中',
       ConnectionStatus.reconnecting => '取消',
       ConnectionStatus.error => '重试',
-      ConnectionStatus.unverified => '未验证',
+      ConnectionStatus.unverified => '去验证',
       _ => '连接',
     };
 
-    final IconData icon = switch (snapshot.status) {
-      ConnectionStatus.connected => Icons.power_settings_new_rounded,
+    final icon = switch (snapshot.status) {
       ConnectionStatus.error => Icons.refresh_rounded,
-      ConnectionStatus.unverified => Icons.warning_amber_rounded,
+      ConnectionStatus.unverified => Icons.key_rounded,
       _ => Icons.power_settings_new_rounded,
     };
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: () {
-        HapticFeedback.selectionClick();
-        final credential = ref.read(vpnCredentialProvider);
-        if (!credential.hasPassword &&
-            ref.read(protocolProvider) == ProtocolType.openvpn) {
-          showVpnUnlockSheet(context);
-          return;
-        }
-        ref.read(connectionProvider.notifier).toggle();
-      },
-      child: SizedBox(
-        width: 244,
-        height: 244,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_breath, _spin, _burst]),
-          builder: (context, _) {
-            final breath = Curves.easeInOut.transform(_breath.value);
-            final energy = busy || connected ? 1.0 : 0.45;
-            final glow = (0.10 + 0.13 * breath) * energy;
-            final scale = 1 + 0.018 * breath * energy;
-            final burst = _burst.value;
-            return Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  width: 238,
-                  height: 238,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: glow),
-                        blurRadius: 46 + 10 * breath,
-                        spreadRadius: 6 + 6 * breath,
-                      ),
-                    ],
-                  ),
-                ),
-                if (burst > 0 && burst < 1)
-                  Opacity(
-                    opacity: (1 - burst).clamp(0, 1),
-                    child: Container(
-                      width: 196 + 56 * burst,
-                      height: 196 + 56 * burst,
+    final size = widget.size;
+    final core = size * 0.90;
+
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          final credential = ref.read(vpnCredentialProvider);
+          if (!credential.hasPassword &&
+              ref.read(protocolProvider) == ProtocolType.openvpn) {
+            showVpnUnlockSheet(context);
+            return;
+          }
+          ref.read(connectionProvider.notifier).toggle();
+        },
+        child: SizedBox.square(
+          dimension: size,
+          child: AnimatedBuilder(
+            animation: Listenable.merge([_breath, _spin, _morph, _burst]),
+            builder: (context, _) {
+              final breath = Curves.easeInOut.transform(_breath.value);
+              final active = busy || connected;
+              final energy = active ? 1.0 : 0.42;
+              final glow = active ? 0.55 + 0.45 * breath : 0.0;
+              final scale = 1 + 0.012 * breath * energy;
+              final burst = _burst.value;
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (glow > 0)
+                    Container(
+                      width: size * 0.92,
+                      height: size * 0.92,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: color.withValues(alpha: 0.45),
-                          width: 2.5,
-                        ),
+                        boxShadow: AppShadows.glow(color, glow),
                       ),
                     ),
-                  ),
-                if (busy)
-                  RotationTransition(
-                    turns: _spin,
-                    child: CustomPaint(
-                      size: const Size.square(226),
-                      painter: _ArcPainter(color: color),
-                    ),
-                  ),
-                AnimatedScale(
-                  scale: _pressed ? 0.955 : scale,
-                  duration: const Duration(milliseconds: 140),
-                  curve: Curves.easeOut,
-                  child: Container(
-                    width: 184,
-                    height: 184,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [color, Color.lerp(color, Colors.black, 0.30)!],
-                      ),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          child: Icon(
-                            busy ? Icons.hourglass_top_rounded : icon,
-                            key: ValueKey(busy ? 'busy' : snapshot.status),
-                            color: Colors.white,
-                            size: 50,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          child: Text(
-                            label,
-                            key: ValueKey(label),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
+                  if (burst > 0 && burst < 1)
+                    IgnorePointer(
+                      child: Opacity(
+                        opacity: (1 - burst).clamp(0, 1),
+                        child: Container(
+                          width: core * (0.86 + 0.34 * burst),
+                          height: core * (0.86 + 0.34 * burst),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: color.withValues(alpha: 0.56),
+                              width: 2.4,
                             ),
                           ),
                         ),
-                        if (unverified) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            '待接入',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.72),
-                              fontSize: 11,
-                            ),
+                      ),
+                    ),
+                  if (busy)
+                    RotationTransition(
+                      turns: _spin,
+                      child: CustomPaint(
+                        size: Size.square(core + 14),
+                        painter: _TrackPainter(color: color),
+                      ),
+                    ),
+                  AnimatedScale(
+                    scale: _pressed ? 0.945 : scale,
+                    duration: _pressed ? AppMotion.fast : AppMotion.normal,
+                    curve: _pressed ? AppMotion.exit : AppMotion.spring,
+                    child: SizedBox.square(
+                      dimension: core,
+                      child: CustomPaint(
+                        painter: _BlobPainter(
+                          morph: _morph.value,
+                          breath: breath,
+                          color: color,
+                        ),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              FadeScaleSwitcher(
+                                child: Icon(
+                                  icon,
+                                  key: ValueKey('$icon'),
+                                  color: Colors.white,
+                                  size: size * 0.20,
+                                ),
+                              ),
+                              SizedBox(height: size * 0.025),
+                              FadeScaleSwitcher(
+                                child: Text(
+                                  label,
+                                  key: ValueKey(label),
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: size * 0.085,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.4,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ),
+                              if (connected || busy) ...[
+                                SizedBox(height: size * 0.02),
+                                Text(
+                                  connected
+                                      ? _formatDuration(snapshot.duration)
+                                      : '请稍候',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.68),
+                                    fontSize: size * 0.056,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              if (unverified) ...[
+                                SizedBox(height: size * 0.02),
+                                Text(
+                                  '需要网页验证',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.7),
+                                    fontSize: size * 0.052,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
-                      ],
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
+
+  static String _formatDuration(Duration d) {
+    final h = d.inHours.toString().padLeft(2, '0');
+    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
 }
 
-class _ArcPainter extends CustomPainter {
-  const _ArcPainter({required this.color});
+/// Circle → nine-lobed cookie. The radius dips at nine evenly spaced angles;
+/// [morph] animates the depth of those dips.
+class _BlobPainter extends CustomPainter {
+  const _BlobPainter({
+    required this.morph,
+    required this.breath,
+    required this.color,
+  });
+
+  final double morph;
+  final double breath;
+  final Color color;
+
+  Path _path(Size size, double depth) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 * 0.96;
+    final path = Path();
+    const steps = 220;
+    for (var i = 0; i <= steps; i++) {
+      final theta = i / steps * math.pi * 2;
+      final lobe = math.pow(0.5 + 0.5 * math.cos(9 * theta), 2.4).toDouble();
+      final r = radius * (1 - depth * (1 - lobe));
+      final point = Offset(
+        center.dx + math.cos(theta) * r,
+        center.dy + math.sin(theta) * r,
+      );
+      if (i == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+    }
+    return path..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final depth = 0.085 * morph;
+    final path = _path(size, depth);
+    final rotation = 0.02 * breath * morph;
+
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(rotation);
+    canvas.translate(-size.width / 2, -size.height / 2);
+
+    canvas.save();
+    canvas.translate(0, size.height * 0.018);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8)
+        ..color = color.withValues(alpha: 0.20),
+    );
+    canvas.restore();
+
+    final shader = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Color.lerp(color, Colors.white, 0.18)!,
+        color,
+        Color.lerp(color, Colors.black, 0.30)!,
+      ],
+      stops: const [0, 0.46, 1],
+    ).createShader(rect);
+    canvas.drawPath(path, Paint()..shader = shader);
+
+    // A soft top-left sheen keeps the surface from reading flat.
+    canvas.save();
+    canvas.clipPath(path);
+    final sheenCenter = Offset(size.width * 0.34, size.height * 0.28);
+    canvas.drawCircle(
+      sheenCenter,
+      size.width * 0.34,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withValues(alpha: 0.22),
+            Colors.white.withValues(alpha: 0.0),
+          ],
+        ).createShader(
+          Rect.fromCircle(center: sheenCenter, radius: size.width * 0.34),
+        ),
+    );
+    canvas.restore();
+
+    canvas.drawPath(
+      _path(size, depth),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = Colors.white.withValues(alpha: 0.15),
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _BlobPainter old) =>
+      old.morph != morph || old.breath != breath || old.color != color;
+}
+
+class _TrackPainter extends CustomPainter {
+  const _TrackPainter({required this.color});
 
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
+    final rect = (Offset.zero & size).deflate(1.5);
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
+      ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round
-      ..color = color.withValues(alpha: 0.55);
-    canvas.drawArc(
-      rect.deflate(1.5),
-      -math.pi / 2,
-      math.pi * 1.25,
-      false,
-      paint,
-    );
+      ..color = color.withValues(alpha: 0.5);
+    const gap = math.pi / 7;
+    for (var i = 0; i < 3; i++) {
+      canvas.drawArc(
+        rect,
+        -math.pi / 2 + i * (math.pi * 2 / 3),
+        math.pi * 2 / 3 - gap,
+        false,
+        paint,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _ArcPainter oldDelegate) =>
-      oldDelegate.color != color;
+  bool shouldRepaint(covariant _TrackPainter old) => old.color != color;
 }

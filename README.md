@@ -40,9 +40,13 @@ F1ow 是 FlowVPN 的独立 Android 客户端重构项目。视觉参考 FlClash 
 
 ## 界面
 
-| 首次验证 | 获取成功 | 已连接（日本） |
+| 仪表盘 | 已连接（日本，实测 40.5 MB） | 节点 |
 |---|---|---|
-| ![首次验证](docs/unlock-captcha.png) | ![获取成功](docs/unlock-success.png) | ![已连接](docs/connected-japan.png) |
+| ![仪表盘](docs/dashboard_v3.png) | ![已连接](docs/connected-japan.png) | ![节点](docs/nodes_v3.png) |
+
+- UI 采用统一设计系统（24px 卡片、弹簧按压、数字平滑计数、实时速率曲线），规范见 [`docs/DESIGN.md`](docs/DESIGN.md)。
+- 连接按钮在未连接时为圆形，连接成功后 morph 为九瓣 cookie；上传/下载始终保留一位小数与等宽数字。
+- 日志中的账号、密码会先脱敏再进入界面。
 
 ## 开发
 
@@ -53,6 +57,9 @@ flutter test
 flutter run            # 需要连接的 Android 设备/模拟器
 flutter build apk --release --split-per-abi
 ```
+
+本地调试要覆盖模拟器里版本号更高的旧包时，可临时设置 `F1OW_VERSION_CODE`
+（仅影响 Gradle 构建，不改变正式版本 `0.1`），避免卸载丢失登录态。
 
 - Flutter stable 3.38+（本项目用 3.50.0 / Dart 3.14.0）
 - Android minSdk 26 / targetSdk 36，包名 `com.f1pw.slike.app`，当前版本 `0.1`

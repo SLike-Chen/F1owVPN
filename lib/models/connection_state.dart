@@ -14,6 +14,8 @@ class ConnectionSnapshot {
   final String message;
   final int uploadBytesPerSec;
   final int downloadBytesPerSec;
+  final int totalUploadBytes;
+  final int totalDownloadBytes;
   final Duration duration;
   final String? protocol;
 
@@ -22,6 +24,8 @@ class ConnectionSnapshot {
     this.message = '',
     this.uploadBytesPerSec = 0,
     this.downloadBytesPerSec = 0,
+    this.totalUploadBytes = 0,
+    this.totalDownloadBytes = 0,
     this.duration = Duration.zero,
     this.protocol,
   });
@@ -50,6 +54,8 @@ class ConnectionSnapshot {
     String? message,
     int? uploadBytesPerSec,
     int? downloadBytesPerSec,
+    int? totalUploadBytes,
+    int? totalDownloadBytes,
     Duration? duration,
     String? protocol,
   }) =>
@@ -58,6 +64,8 @@ class ConnectionSnapshot {
         message: message ?? this.message,
         uploadBytesPerSec: uploadBytesPerSec ?? this.uploadBytesPerSec,
         downloadBytesPerSec: downloadBytesPerSec ?? this.downloadBytesPerSec,
+        totalUploadBytes: totalUploadBytes ?? this.totalUploadBytes,
+        totalDownloadBytes: totalDownloadBytes ?? this.totalDownloadBytes,
         duration: duration ?? this.duration,
         protocol: protocol ?? this.protocol,
       );

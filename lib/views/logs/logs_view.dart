@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/design.dart';
 import '../../models/log_entry.dart';
 import '../../providers/app_providers.dart';
 
@@ -10,91 +11,158 @@ class LogsView extends ConsumerWidget {
 
   Color _levelColor(LogLevel l) => switch (l) {
         LogLevel.debug => const Color(0xFF90A4AE),
-        LogLevel.info => const Color(0xFF42A5F5),
-        LogLevel.warning => const Color(0xFFFFB300),
-        LogLevel.error => const Color(0xFFE53935),
+        LogLevel.info => AppColors.info,
+        LogLevel.warning => AppColors.warning,
+        LogLevel.error => AppColors.danger,
       };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final logs = ref.watch(logProvider);
     final scheme = Theme.of(context).colorScheme;
-    final reversed = logs.reversed.toList();
+    final reversed = logs.reversed.toList(growable: false);
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
           child: Row(
             children: [
-              Text('日志', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Text(
+                '日志',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.3,
+                    ),
+              ),
               const SizedBox(width: 8),
-              Text('${logs.length}', style: TextStyle(color: scheme.outline)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  '${logs.length}',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
               const Spacer(),
-              IconButton(
+              _LogAction(
                 tooltip: '复制',
+                icon: Icons.copy_all_outlined,
                 onPressed: () {
                   final text = logs
-                      .map((e) => '${e.timeText} [${e.levelTag}] ${e.source}: ${e.message}')
+                      .map((e) =>
+                          '${e.timeText} [${e.levelTag}] ${e.source}: ${e.message}')
                       .join('\n');
                   Clipboard.setData(ClipboardData(text: text));
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('日志已复制')),
                   );
                 },
-                icon: const Icon(Icons.copy_all_outlined),
               ),
-              IconButton(
+              const SizedBox(width: 8),
+              _LogAction(
                 tooltip: '清空',
+                icon: Icons.delete_sweep_outlined,
                 onPressed: () => ref.read(logProvider.notifier).clear(),
-                icon: const Icon(Icons.delete_sweep_outlined),
               ),
             ],
           ),
         ),
         Expanded(
           child: reversed.isEmpty
-              ? Center(child: Text('暂无日志', style: TextStyle(color: scheme.outline)))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.receipt_long_outlined,
+                          size: 42, color: scheme.outline),
+                      const SizedBox(height: 10),
+                      Text(
+                        '暂无日志',
+                        style: TextStyle(color: scheme.outline, fontSize: 12),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '连接节点后会显示隧道日志',
+                        style: TextStyle(color: scheme.outline, fontSize: 10.5),
+                      ),
+                    ],
+                  ),
+                )
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  padding: const EdgeInsets.fromLTRB(18, 2, 18, 24),
                   itemCount: reversed.length,
                   separatorBuilder: (_, _) => Divider(
                     height: 1,
                     color: scheme.outlineVariant.withValues(alpha: 0.25),
                   ),
                   itemBuilder: (context, i) {
-                    final e = reversed[i];
-                    final color = _levelColor(e.level);
+                    final entry = reversed[i];
+                    final color = _levelColor(entry.level);
                     return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(e.timeText,
-                              style: TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 12,
-                                  color: scheme.outline)),
+                          Text(
+                            entry.timeText,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 10.5,
+                              color: scheme.outline,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
+                            ),
+                          ),
                           const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                            margin: const EdgeInsets.only(top: 1),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
-                              color: color.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(6),
+                              color: color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(5),
                             ),
-                            child: Text(e.levelTag,
-                                style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.w700)),
+                            child: Text(
+                              entry.levelTag,
+                              style: TextStyle(
+                                fontSize: 8.5,
+                                color: color,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: RichText(
                               text: TextSpan(
-                                style: DefaultTextStyle.of(context).style.copyWith(fontSize: 12.5),
+                                style: DefaultTextStyle.of(context)
+                                    .style
+                                    .copyWith(
+                                      fontSize: 12,
+                                      height: 1.35,
+                                      color: scheme.onSurface,
+                                    ),
                                 children: [
                                   TextSpan(
-                                      text: '${e.source}  ',
-                                      style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w600)),
-                                  TextSpan(text: e.message),
+                                    text: '${entry.source}  ',
+                                    style: TextStyle(
+                                      color: scheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  TextSpan(text: entry.message),
                                 ],
                               ),
                             ),
@@ -106,6 +174,37 @@ class LogsView extends ConsumerWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _LogAction extends StatelessWidget {
+  const _LogAction({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 19),
+        style: IconButton.styleFrom(
+          backgroundColor: appToneColor(context),
+          foregroundColor: scheme.onSurfaceVariant,
+          minimumSize: const Size.square(38),
+          fixedSize: const Size.square(38),
+          padding: EdgeInsets.zero,
+        ),
+      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/design.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/node.dart';
 import '../../providers/app_providers.dart';
@@ -9,6 +10,7 @@ import '../../providers/session_providers.dart';
 import '../../services/network_probe.dart';
 import '../../widgets/country_flag.dart';
 import '../../widgets/delay_indicator.dart';
+import '../../widgets/app_card.dart';
 
 class NodesView extends ConsumerStatefulWidget {
   const NodesView({super.key});
@@ -56,53 +58,56 @@ class _NodesViewState extends ConsumerState<NodesView> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
               child: Row(
                 children: [
                   Text(
                     '节点',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w900,
+                          fontSize: 22,
+                          letterSpacing: -0.3,
                         ),
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                      color: scheme.primary.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                     child: Text(
                       '${nodes.length}',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
-                        color: scheme.onPrimaryContainer,
+                        color: scheme.primary,
                       ),
                     ),
                   ),
                   const Spacer(),
-                  IconButton(
+                  _RoundIconButton(
                     tooltip: _probing ? '测速中' : '测速',
                     onPressed: _probing ? null : _probeAll,
                     icon: _probing
                         ? const SizedBox(
-                            width: 18,
-                            height: 18,
+                            width: 16,
+                            height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.speed_rounded),
+                        : const Icon(Icons.speed_rounded, size: 19),
                   ),
-                  IconButton(
+                  const SizedBox(width: 8),
+                  _RoundIconButton(
                     tooltip: '刷新节点',
                     onPressed: _refresh,
-                    icon: const Icon(Icons.refresh_rounded),
+                    icon: const Icon(Icons.refresh_rounded, size: 19),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 2),
+              padding: const EdgeInsets.fromLTRB(19, 5, 19, 2),
               child: Row(
                 children: [
                   Text(
@@ -123,13 +128,13 @@ class _NodesViewState extends ConsumerState<NodesView> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              padding: const EdgeInsets.fromLTRB(18, 11, 18, 8),
               child: TextField(
                 controller: _search,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   hintText: '搜索节点 / 国家 / 主机',
-                  prefixIcon: const Icon(Icons.search_rounded),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 19),
                   isDense: true,
                   suffixIcon: _query.isEmpty
                       ? null
@@ -169,7 +174,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                         ],
                       )
                     : ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                        padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
                         children: [
                           for (final entry in groups.entries)
                             Padding(
@@ -264,6 +269,45 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 }
 
+class _RoundIconButton extends StatelessWidget {
+  const _RoundIconButton({
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+  });
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: appToneColor(context),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: IconTheme(
+              data: IconThemeData(
+                color: onPressed == null
+                    ? Theme.of(context).colorScheme.outline
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              child: Center(child: icon),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CountryCard extends StatelessWidget {
   const _CountryCard({
     required this.country,
@@ -288,26 +332,30 @@ class _CountryCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final first = nodes.first;
     final hasSelected = nodes.any((n) => n.host == selected?.host);
+    final label = _countryLabel(nodes, country);
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    return AppCard(
+      padding: EdgeInsets.zero,
+      border: hasSelected
+          ? BorderSide(color: scheme.primary.withValues(alpha: 0.30))
+          : null,
       child: Column(
         children: [
           InkWell(
             onTap: onToggle,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
               child: Row(
                 children: [
-                  CountryFlag(code: first.countryCode, size: 42),
+                  CountryFlag(code: first.countryCode, size: 40, radius: 13),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          country.isEmpty ? first.countryCode : country,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          label.isEmpty ? first.countryCode : label,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
                         ),
@@ -340,7 +388,7 @@ class _CountryCard extends StatelessWidget {
             ),
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 220),
+            duration: AppMotion.normal,
             curve: Curves.easeOutCubic,
             alignment: Alignment.topCenter,
             child: expanded
@@ -368,6 +416,26 @@ class _CountryCard extends StatelessWidget {
   }
 }
 
+/// Server rows carry the Chinese node name; the CSV's country column is
+/// English. Derive a Chinese heading from the names' common prefix instead of
+/// showing two languages on the same card.
+String _countryLabel(List<VpnNode> nodes, String fallback) {
+  if (nodes.isEmpty) return fallback;
+  var prefix = nodes.first.name.trim();
+  for (final node in nodes.skip(1)) {
+    final name = node.name.trim();
+    while (prefix.isNotEmpty && !name.startsWith(prefix)) {
+      prefix = prefix.substring(0, prefix.length - 1);
+    }
+    if (prefix.isEmpty) break;
+  }
+  prefix = prefix
+      .replaceAll(RegExp(r'[\s\d\-_#·]+$'), '')
+      .replaceAll(RegExp(r'^[\s\-_#·]+'), '')
+      .trim();
+  return prefix.length >= 2 ? prefix : fallback;
+}
+
 class _NodeRow extends StatelessWidget {
   const _NodeRow({
     required this.node,
@@ -392,28 +460,38 @@ class _NodeRow extends StatelessWidget {
           onTap: onTap,
           onLongPress: onLongPress,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
+            duration: AppMotion.fast,
             color: selected ? scheme.primary.withValues(alpha: 0.07) : Colors.transparent,
-            padding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
+            padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
             child: Row(
               children: [
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 34,
-                  height: 34,
+                  duration: AppMotion.fast,
+                  width: 3,
+                  height: 32,
+                  margin: const EdgeInsets.only(right: 10),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
+                    color: selected ? scheme.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: AppMotion.fast,
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
                     color: selected
                         ? scheme.primaryContainer
                         : scheme.surfaceContainerHighest.withValues(alpha: 0.65),
                   ),
                   child: Icon(
                     Icons.dns_outlined,
-                    size: 17,
+                    size: 16,
                     color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -422,7 +500,7 @@ class _NodeRow extends StatelessWidget {
                         node.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                             ),
                       ),
@@ -439,12 +517,13 @@ class _NodeRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                DelayIndicator(node: node),
                 const SizedBox(width: 8),
+                DelayIndicator(node: node),
+                const SizedBox(width: 6),
                 AnimatedScale(
                   scale: selected ? 1 : 0.8,
-                  duration: const Duration(milliseconds: 180),
+                  duration: AppMotion.normal,
+                  curve: AppMotion.spring,
                   child: Icon(
                     selected
                         ? Icons.check_circle_rounded
