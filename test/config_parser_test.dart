@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flowvpn/services/config_parsers.dart';
-import 'package:flowvpn/services/ssh_tunnel.dart';
-import 'package:flowvpn/services/ikev2_profile_parser.dart';
-import 'package:flowvpn/services/ovpn_builder.dart';
+import 'package:f1ow/services/config_parsers.dart';
+import 'package:f1ow/services/ssh_tunnel.dart';
+import 'package:f1ow/services/ikev2_profile_parser.dart';
+import 'package:f1ow/services/ovpn_builder.dart';
 
 void main() {
   group('WireGuard parser', () {

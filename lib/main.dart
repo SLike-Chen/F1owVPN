@@ -5,5 +5,5 @@ import 'app.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: FlowVpnApp()));
+  runApp(const ProviderScope(child: F1owApp()));
 }

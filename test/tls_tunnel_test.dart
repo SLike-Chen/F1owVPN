@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flowvpn/services/tls_tunnel.dart';
+import 'package:f1ow/services/tls_tunnel.dart';
 
 SecurityContext _ctx() => SecurityContext()
   ..useCertificateChain('test/fixtures/test_cert.pem')

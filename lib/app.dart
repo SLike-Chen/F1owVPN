@@ -6,8 +6,8 @@ import 'core/theme/app_theme.dart';
 import 'navigation/auth_gate.dart';
 import 'providers/app_providers.dart';
 
-class FlowVpnApp extends ConsumerWidget {
-  const FlowVpnApp({super.key});
+class F1owApp extends ConsumerWidget {
+  const F1owApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -28,7 +28,7 @@ class FlowVpnApp extends ConsumerWidget {
           dark = buildAppTheme(seed: preset.seed, brightness: Brightness.dark);
         }
         return MaterialApp(
-          title: 'FlowVPN',
+          title: 'F1ow',
           debugShowCheckedModeBanner: false,
           themeMode: themeMode,
           theme: light,

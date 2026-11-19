@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flowvpn/services/speed_meter.dart';
+import 'package:f1ow/services/speed_meter.dart';
 
 void main() {
   test('SpeedMeter computes real per-second deltas', () {

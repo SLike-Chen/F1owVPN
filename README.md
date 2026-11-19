@@ -1,8 +1,10 @@
-﻿# FlowVPN（独立 Android 客户端）
+﻿# F1ow（FlowVPN 独立 Android 客户端）
 
-FlowVPN 的独立 Android 客户端重构项目。视觉参考 FlClash v0.9.3，**协议内核完全独立实现**，不 Fork FlClash、不引入 Mihomo / Clash Meta。
+F1ow 是 FlowVPN 的独立 Android 客户端重构项目。视觉参考 FlClash v0.9.3，**协议内核完全独立实现**，不 Fork FlClash、不引入 Mihomo / Clash Meta。
 
 > 目标：保留 FlowVPN 账号体系与服务器资源，提供更现代、清晰的客户端；以官方 APK（`FlowVPN 1.0.0`，包名 `uk.co.bewhere.flow.android.ipsec`）为唯一协议分析对象。
+
+> 当前版本 **0.1**（`v0.1.0`）。应用名 `F1ow`，包名 `com.f1pw.slike.app`；与旧版 `com.yg.flowvpn.app` 独立安装、互不覆盖。
 
 ## 状态（阶段性）
 
@@ -53,7 +55,7 @@ flutter build apk --release --split-per-abi
 ```
 
 - Flutter stable 3.38+（本项目用 3.50.0 / Dart 3.14.0）
-- Android minSdk 26 / targetSdk 36，包名 `com.yg.flowvpn.app`
+- Android minSdk 26 / targetSdk 36，包名 `com.f1pw.slike.app`，当前版本 `0.1`
 
 ## 目录
 

@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 class OpenVpnNative {
   OpenVpnNative({bool? isAndroid}) : _isAndroid = isAndroid ?? Platform.isAndroid;
 
-  static const MethodChannel channel = MethodChannel('com.yg.flowvpn/openvpn');
+  static const MethodChannel channel = MethodChannel('com.f1pw.slike.app/openvpn');
   final bool _isAndroid;
 
   Future<bool> isSupported() async {

@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flowvpn/services/flow_api.dart';
-import 'package:flowvpn/services/flow_server_parser.dart';
-import 'package:flowvpn/services/vpn_crypto.dart';
+import 'package:f1ow/services/flow_api.dart';
+import 'package:f1ow/services/flow_server_parser.dart';
+import 'package:f1ow/services/vpn_crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 

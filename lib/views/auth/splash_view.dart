@@ -45,7 +45,7 @@ class SplashView extends ConsumerWidget {
               ),
               const SizedBox(height: 18),
               Text(
-                'FlowVPN',
+                'F1ow',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.5,

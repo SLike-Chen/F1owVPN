@@ -25,7 +25,7 @@
    flutter build apk --release --split-per-abi   # 产物: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
    ```
    - 若依赖下载慢：将 `android/settings.gradle.kts` 与 `android/build.gradle.kts` 的仓库改为可达的 Google/Central 镜像（当前已配置 Huawei 单镜像，可按网络调整）。
-3. 原生实现：按 `docs/native-integration-spec.md` 把 `MainActivity.kt` 的三个诚实桩通道（`com.yg.flowvpn/{wireguard,ikev2,openvpn}`）替换为真实实现（WireGuard GoBackend / 系统 Ikev2VpnProfile / ics-openvpn），并实现 TUN/前台服务。
+3. 原生实现：按 `docs/native-integration-spec.md` 把 `MainActivity.kt` 的三个诚实桩通道（`com.f1pw.slike.app/{wireguard,ikev2,openvpn}`）替换为真实实现（WireGuard GoBackend / 系统 Ikev2VpnProfile / ics-openvpn），并实现 TUN/前台服务。
 4. 真机验收：按 `docs/native-integration-spec.md §9` 与 `implementation-status.md` 逐协议验证；**未实测一律标「未验证」，禁止伪造连通**。
 5. 许可合规：见 `THIRD_PARTY_NOTICES.md`（ics-openvpn/strongSwan 的 GPLv2 义务在分发 APK 时需履行）。
 

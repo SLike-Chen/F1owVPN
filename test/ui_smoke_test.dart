@@ -1,15 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flowvpn/navigation/root_scaffold.dart';
-import 'package:flowvpn/widgets/protocol_readiness.dart';
+import 'package:f1ow/navigation/root_scaffold.dart';
+import 'package:f1ow/widgets/protocol_readiness.dart';
 
 void main() {
   testWidgets('root scaffold renders dashboard and switches tabs', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: RootScaffold())));
     await tester.pump(const Duration(milliseconds: 700));
 
-    expect(find.text('FlowVPN'), findsWidgets);
+    expect(find.text('F1ow'), findsWidgets);
     expect(find.text('仪表盘'), findsWidgets);
 
     final nav = find.byType(NavigationBar);

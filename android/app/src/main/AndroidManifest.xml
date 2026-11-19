@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
-        android:label="FlowVPN"
+        android:label="F1ow"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

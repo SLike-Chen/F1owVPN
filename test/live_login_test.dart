@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flowvpn/services/flow_api.dart';
+import 'package:f1ow/services/flow_api.dart';
 
 /// Opt-in live check. Credentials are read from the environment and never
 /// written to disk or printed.

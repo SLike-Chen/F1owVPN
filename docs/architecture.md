@@ -1,6 +1,6 @@
 # 架构文档 · docs/architecture.md
 
-FlowVPN 独立客户端（`com.yg.flowvpn.app`）采用 Flutter + Riverpod 分层架构，协议内核与 UI 完全解耦。视觉参考 FlClash v0.9.3，代码独立实现，不引入 Mihomo / Clash Meta。
+F1ow（FlowVPN 独立客户端，`com.f1pw.slike.app`）采用 Flutter + Riverpod 分层架构，协议内核与 UI 完全解耦。视觉参考 FlClash v0.9.3，代码独立实现，不引入 Mihomo / Clash Meta。
 
 ## 1. 分层
 
@@ -25,7 +25,7 @@ Android 原生适配层 (android/ : VpnService / Ikev2VpnProfile / WireGuard GoB
 
 ```
 flowvpn/
-├── android/                     # 原生工程（applicationId com.yg.flowvpn.app, minSdk26, targetSdk36）
+├── android/                     # 原生工程（applicationId com.f1pw.slike.app, minSdk26, targetSdk36）
 ├── lib/
 │   ├── main.dart                # ProviderScope + FlowVpnApp
 │   ├── app.dart                 # MaterialApp + DynamicColorBuilder + 主题

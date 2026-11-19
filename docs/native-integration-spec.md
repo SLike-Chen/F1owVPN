@@ -1,19 +1,19 @@
 # 原生层对接规格 · docs/native-integration-spec.md
 
-> 给「有 Android 构建环境 + 真机」的后续开发者：把本项目 Dart 侧的占位 MethodChannel（`com.yg.flowvpn/{wireguard,ikev2,openvpn}`）替换为真实原生实现所需的全部参数与注意点。全部取自官方 APK 静态分析（见 `protocol-notes.md`）。
+> 给「有 Android 构建环境 + 真机」的后续开发者：把本项目 Dart 侧的占位 MethodChannel（`com.f1pw.slike.app/{wireguard,ikev2,openvpn}`）替换为真实原生实现所需的全部参数与注意点。全部取自官方 APK 静态分析（见 `protocol-notes.md`）。
 
 ## 1. MethodChannel 契约
 
 | 通道 | 方法 | 入参 | 期望返回 |
 |---|---|---|---|
-| `com.yg.flowvpn/wireguard` | `isSupported` | – | bool（GoBackend/VpnService 可用） |
+| `com.f1pw.slike.app/wireguard` | `isSupported` | – | bool（GoBackend/VpnService 可用） |
 | | `up` | `{name, config}`（config=`WireGuardCodec.toUapi`） | 'ok' / 'error:…' |
 | | `down` | – | void |
 | | `status` | – | string |
-| `com.yg.flowvpn/ikev2` | `isSupported` | – | bool（API≥30 且系统 Ikev2 可用） |
+| `com.f1pw.slike.app/ikev2` | `isSupported` | – | bool（API≥30 且系统 Ikev2 可用） |
 | | `start` | `Map`(from `Ikev2Profile.toSystemProfileMap`)：server/identity/username/password/dnsServers | 'ok' / 'error:…' |
 | | `stop` | – | void |
-| `com.yg.flowvpn/openvpn` | `isSupported` | – | bool |
+| `com.f1pw.slike.app/openvpn` | `isSupported` | – | bool |
 | | `start` | `{name, config}`（完整 .ovpn 文本） | 'ok' / 'error:…' |
 | | `stop` | – | void |
 

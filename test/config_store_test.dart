@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flowvpn/models/app_config.dart';
-import 'package:flowvpn/models/connection_state.dart';
-import 'package:flowvpn/models/protocol_type.dart';
-import 'package:flowvpn/providers/app_providers.dart';
-import 'package:flowvpn/services/config_parsers.dart';
-import 'package:flowvpn/services/ikev2_profile_parser.dart';
+import 'package:f1ow/models/app_config.dart';
+import 'package:f1ow/models/connection_state.dart';
+import 'package:f1ow/models/protocol_type.dart';
+import 'package:f1ow/providers/app_providers.dart';
+import 'package:f1ow/services/config_parsers.dart';
+import 'package:f1ow/services/ikev2_profile_parser.dart';
 
 const _ikev2Json = '''
 {"name":"HK","type":"ikev2-eap","remote":{"addr":"dc1.hk.flow.host","id":"flow.host"},"local":{"eap_id":"u@x"}}

@@ -1,4 +1,4 @@
-package com.yg.flowvpn
+package com.f1pw.slike.app
 
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -10,7 +10,7 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
 
         // WireGuard bridge (GoBackend not wired yet -> answer honestly).
-        MethodChannel(messenger, "com.yg.flowvpn/wireguard").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.f1pw.slike.app/wireguard").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isSupported" -> result.success(false)
                 "up" -> result.success("unimplemented")
@@ -21,7 +21,7 @@ class MainActivity : FlutterActivity() {
         }
 
         // IKEv2 bridge (system Ikev2VpnProfile not wired yet -> answer honestly).
-        MethodChannel(messenger, "com.yg.flowvpn/ikev2").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.f1pw.slike.app/ikev2").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isSupported" -> result.success(false)
                 "start" -> result.success("unimplemented")
@@ -31,7 +31,7 @@ class MainActivity : FlutterActivity() {
         }
 
         // OpenVPN bridge (ics-openvpn/OpenVPN3 not wired yet -> answer honestly).
-        MethodChannel(messenger, "com.yg.flowvpn/openvpn").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.f1pw.slike.app/openvpn").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isSupported" -> result.success(false)
                 "start" -> result.success("unimplemented")

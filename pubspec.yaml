@@ -1,7 +1,7 @@
-name: flowvpn
-description: "FlowVPN — independent Android VPN client (FlClash v0.9.3 inspired UI, independent protocol backends)."
+name: f1ow
+description: "F1ow — independent FlowVPN Android client (FlClash v0.9.3 inspired UI, independent protocol backends)."
 publish_to: 'none'
-version: 1.0.0+1
+version: 0.1.0+1
 
 environment:
   sdk: ^3.14.0
@@ -22,8 +22,6 @@ dependencies:
   file_picker: ^13.4.0
   # Secure credential storage
   flutter_secure_storage: ^11.2.0
-  # Foreground service
-  flutter_foreground_task: ^11.0.3
   # SSH transport (for SSH mode)
   dartssh2: ^4.1.0
   # SOCKS5 helper

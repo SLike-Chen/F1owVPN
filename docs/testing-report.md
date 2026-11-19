@@ -108,7 +108,7 @@
 ## 11. 本轮增量（Round 5）
 
 - 新增 **WireGuard 编解码** `lib/services/wireguard_codec.dart`：`toConf`（可掩码私钥）与 `toUapi`（`wg setconf`/UAPI 格式，供 GoBackend 使用）。
-- 新增 **WireGuard 原生桥** `lib/services/wireguard_native.dart`（MethodChannel `com.yg.flowvpn/wireguard`：isSupported/up/down/status），Kotlin 侧 `MainActivity` 加了对应的诚实桩（`isSupported=false`/`unimplemented`，绝不谎报）。
+- 新增 **WireGuard 原生桥** `lib/services/wireguard_native.dart`（MethodChannel `com.f1pw.slike.app/wireguard`：isSupported/up/down/status），Kotlin 侧 `MainActivity` 加了对应的诚实桩（`isSupported=false`/`unimplemented`，绝不谎报）。
 - `WireGuardBackend` 现接受 `WireGuardConfig` 与 `WireGuardNative`：无配置→未验证；原生不支持→未验证；`up` 成功→未验证（TUN 数据面未验证）。
 - 验证：`flutter analyze` → **No issues found**；`flutter test` → **All tests passed（23/23）**（新增 WireGuard codec 2、native 桥 2、Backend 2）。
 - 注意：Kotlin `MainActivity` 改动在无 Gradle 构建环境下**未编译验证**（环境限制），Dart 侧已通过 analyze/test。
@@ -131,7 +131,7 @@
 
 - **IKEv2 系统 Profile 适配 + 原生桥**：
   - `Ikev2Profile.toSystemProfileMap(username,password)`：产出 Android `Ikev2VpnProfile.Builder` 所需参数（server/identity/username/password/dns/proposals）。
-  - `lib/services/ikev2_native.dart`：MethodChannel `com.yg.flowvpn/ikev2`（isSupported/start/stop）。
+  - `lib/services/ikev2_native.dart`：MethodChannel `com.f1pw.slike.app/ikev2`（isSupported/start/stop）。
   - Kotlin `MainActivity` 增加 ikev2 通道诚实桩（`isSupported=false`/`unimplemented`）。
   - `Ikev2Backend` 接入 `Ikev2Profile` + `Ikev2Native`：无 profile→未验证；不支持→未验证；start ok→未验证（数据面）。`createBackend` 支持传入 ikev2 profile。
 - 新增 `test/ikev2_test.dart`（6 项）：toSystemProfileMap、原生桥（非 android/mocked）、Backend 三种状态。
@@ -172,7 +172,7 @@
 
 ## 18. 本轮增量（Round 12）
 
-- 新增 **OpenVPN 原生桥** `lib/services/openvpn_native.dart`（MethodChannel `com.yg.flowvpn/openvpn`），Kotlin `MainActivity` 增加 openvpn 通道诚实桩；`OpenVPNBackend` 接入：配置已解析 + 内核不支持→未验证；内核就绪（占位）→未验证（证书/数据面待接入）。
+- 新增 **OpenVPN 原生桥** `lib/services/openvpn_native.dart`（MethodChannel `com.f1pw.slike.app/openvpn`），Kotlin `MainActivity` 增加 openvpn 通道诚实桩；`OpenVPNBackend` 接入：配置已解析 + 内核不支持→未验证；内核就绪（占位）→未验证（证书/数据面待接入）。
 - 新增 `test/openvpn_test.dart`（3 项）。
 - 新增 **`docs/native-integration-spec.md`**：给出三类原生通道契约、各协议 Android API/端口/参数、TLS/SSH 采用注意点（官方 TrustAll/Promiscuous 的安全缺陷、应改严格校验）、TUN/前台服务/权限与真机验收清单——供后续在有构建+真机环境直接实现。
 - 验证：`flutter analyze` → **No issues found**；`flutter test` → **All tests passed（39/39）**。
@@ -217,7 +217,7 @@
 ## 24. Round 18 — ✅ Android APK 构建成功并在雷电模拟器真机级验证
 
 - **lutter build apk --debug 成功**：√ Built build\app\outputs\flutter-apk\app-debug.apk（debug，约 168MB，含全 ABI）。
-- **安装到雷电模拟器并运行成功**：db -s 127.0.0.1:5555 install -r -t → Success；m start -n com.yg.flowvpn.app/com.yg.flowvpn.MainActivity 启动；截图见：
+- **安装到雷电模拟器并运行成功**：db -s 127.0.0.1:5555 install -r -t → Success；m start -n com.f1pw.slike.app/com.f1pw.slike.app.MainActivity 启动；截图见：
   - docs/screenshot_android.png（仪表盘：连接按钮/上传下载时长/协议卡 IPSec·未验证/底部四页签）
   - docs/android_nodes.png（节点页：按国家分组 香港2/韩国1/荷兰…，DC1/DC7/DC4 host，延迟--）
   - docs/android_configs.png、docs/android_logs.png、docs/android_settings.png（设置：主题模式/动态取色/6 套预设主题/账号安全存储）

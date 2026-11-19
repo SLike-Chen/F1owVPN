@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flowvpn/backends/protocol_backends.dart';
-import 'package:flowvpn/models/connection_state.dart';
+import 'package:f1ow/backends/protocol_backends.dart';
+import 'package:f1ow/models/connection_state.dart';
 
 SecurityContext _ctx() => SecurityContext()
   ..useCertificateChain('test/fixtures/test_cert.pem')

@@ -55,7 +55,7 @@ D:\Programs\flutter\bin\flutter.bat build apk --release --split-per-abi
   ```powershell
   $adb='E:\leidian\LDPlayer14\adb.exe'
   & $adb -s 127.0.0.1:5555 install -r -t flowvpn\build\app\outputs\flutter-apk\app-x86_64-release.apk
-  & $adb -s 127.0.0.1:5555 shell am start -n com.yg.flowvpn.app/com.yg.flowvpn.MainActivity
+  & $adb -s 127.0.0.1:5555 shell am start -n com.f1pw.slike.app/com.f1pw.slike.app.MainActivity
   ```
   （雷电是 x86_64，装 `app-x86_64-release.apk`；真机装 `app-arm64-v8a-release.apk`。）
 
@@ -68,7 +68,7 @@ D:\Programs\flutter\bin\flutter.bat build apk --release --split-per-abi
      - `settings.gradle.kts`：pluginManagement/dependencyResolution 也加华为/阿里云 + gradlePluginPortal。
      - `aar_init_script.gradle`：storageUrl 默认改为 `https://storage.flutter-io.cn`。
 2. `android/gradle.properties`：`android.newDsl=false`、`android.builtInKotlin=true`、`android.builder.sdkDownload=false`、`kotlin.incremental=false`。
-3. `android/app/build.gradle.kts`：`applicationId="com.yg.flowvpn.app"`、`compileSdk=36`、`minSdk=26`、`targetSdk=36`；**删除了 `ndkVersion` 行**；`plugins` 为 `com.android.application` + `dev.flutter.flutter-gradle-plugin`（不显式加 kotlin 插件，靠 builtInKotlin；`kotlin { compilerOptions { jvmTarget = JVM_17 } }` 保留）。
+3. `android/app/build.gradle.kts`：`applicationId="com.f1pw.slike.app"`、`compileSdk=36`、`minSdk=26`、`targetSdk=36`；**删除了 `ndkVersion` 行**；`plugins` 为 `com.android.application` + `dev.flutter.flutter-gradle-plugin`（不显式加 kotlin 插件，靠 builtInKotlin；`kotlin { compilerOptions { jvmTarget = JVM_17 } }` 保留）。
 4. pub 缓存插件补丁（临时修复，建议 Codex 用「升级/替换插件版本」或 `dependency_overrides` 方式固化，避免依赖缓存）：
    - `flutter_foreground_task-11.0.3/android/build.gradle`：`compileSdk 35`→`36`
    - `jni-1.0.3`、`jni-1.1.2`、`jni_flutter-*`：`compileSdk 35`→`36`
@@ -86,7 +86,7 @@ D:\Programs\flutter\bin\flutter.bat build apk --release --split-per-abi
 - **Services**：
   - `config_parsers.dart`：WireGuard `.conf`、OpenVPN `.ovpn` 解析（含错误校验）。
   - `wireguard_codec.dart`：`.conf` ↔ UAPI。
-  - `wireguard_native.dart` / `ikev2_native.dart` / `openvpn_native.dart`：MethodChannel 桥（`com.yg.flowvpn/{wireguard,ikev2,openvpn}`；Kotlin 侧为诚实桩 `isSupported=false`/`unimplemented`）。
+  - `wireguard_native.dart` / `ikev2_native.dart` / `openvpn_native.dart`：MethodChannel 桥（`com.f1pw.slike.app/{wireguard,ikev2,openvpn}`；Kotlin 侧为诚实桩 `isSupported=false`/`unimplemented`）。
   - `ikev2_profile_parser.dart`：解析 `ss.php` profile + charon 设置/系统 Profile 映射。
   - `ovpn_builder.dart`：生成官方样式 `.ovpn`。
   - `tls_tunnel.dart`：**真实**外层 TLS 隧道（HTTP CONNECT 模式 / 伪 SMTP 模式，含真实字节计数）。

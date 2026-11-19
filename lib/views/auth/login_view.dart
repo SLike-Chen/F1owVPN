@@ -95,7 +95,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         const BrandMark(size: 66),
                         const SizedBox(height: 18),
                         Text(
-                          'FlowVPN',
+                          'F1ow',
                           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.4,
@@ -226,7 +226,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         ),
                         const SizedBox(height: 18),
                         Text(
-                          'FlowVPN independent client · v1.0',
+                          'F1ow · v0.1',
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                 color: scheme.outline,
                                 letterSpacing: 0.3,

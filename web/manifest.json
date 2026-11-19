@@ -1,11 +1,11 @@
 {
-    "name": "flowvpn",
-    "short_name": "flowvpn",
+    "name": "F1ow",
+    "short_name": "F1ow",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "F1ow — independent FlowVPN client.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

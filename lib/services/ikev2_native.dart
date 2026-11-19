@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 class Ikev2Native {
   Ikev2Native({bool? isAndroid}) : _isAndroid = isAndroid ?? Platform.isAndroid;
 
-  static const MethodChannel channel = MethodChannel('com.yg.flowvpn/ikev2');
+  static const MethodChannel channel = MethodChannel('com.f1pw.slike.app/ikev2');
   final bool _isAndroid;
 
   Future<bool> isSupported() async {

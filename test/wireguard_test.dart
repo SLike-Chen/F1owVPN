@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flowvpn/backends/protocol_backends.dart';
-import 'package:flowvpn/models/connection_state.dart';
-import 'package:flowvpn/services/config_parsers.dart';
-import 'package:flowvpn/services/wireguard_codec.dart';
-import 'package:flowvpn/services/wireguard_native.dart';
+import 'package:f1ow/backends/protocol_backends.dart';
+import 'package:f1ow/models/connection_state.dart';
+import 'package:f1ow/services/config_parsers.dart';
+import 'package:f1ow/services/wireguard_codec.dart';
+import 'package:f1ow/services/wireguard_native.dart';
 
 const _wg = '''
 [Interface]
@@ -66,7 +66,7 @@ void main() {
 
       final wg = WireGuardNative(isAndroid: true);
       expect(await wg.isSupported(), isTrue);
-      expect(await wg.up(name: 'flowvpn0', uapi: 'private_key=k'), 'ok');
+      expect(await wg.up(name: 'f1ow0', uapi: 'private_key=k'), 'ok');
       expect(await wg.status(), 'down');
 
       messenger.setMockMethodCallHandler(WireGuardNative.channel, null);

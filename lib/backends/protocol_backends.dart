@@ -51,7 +51,7 @@ class WireGuardBackend extends BaseBackend {
           message: '原生 WireGuard 内核未接入（isSupported=false），未验证'));
       return;
     }
-    final r = await _native.up(name: 'flowvpn0', uapi: WireGuardCodec.toUapi(cfg));
+    final r = await _native.up(name: 'f1ow0', uapi: WireGuardCodec.toUapi(cfg));
     if (r == 'ok') {
       emit(snapshot.copyWith(
           status: ConnectionStatus.unverified,
@@ -159,7 +159,7 @@ class OpenVPNBackend extends BaseBackend {
       );
       final started = await engine.connect(
         profile,
-        'FlowVPN',
+        'F1ow',
         username: user,
         password: pass,
       );

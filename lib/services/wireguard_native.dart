@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 class WireGuardNative {
   WireGuardNative({bool? isAndroid}) : _isAndroid = isAndroid ?? Platform.isAndroid;
 
-  static const MethodChannel channel = MethodChannel('com.yg.flowvpn/wireguard');
+  static const MethodChannel channel = MethodChannel('com.f1pw.slike.app/wireguard');
   final bool _isAndroid;
 
   Future<bool> isSupported() async {
