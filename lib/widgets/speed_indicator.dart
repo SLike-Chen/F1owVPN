@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 String formatBps(int bytesPerSec) {
-  if (bytesPerSec <= 0) return '0 KB/s';
-  final kb = bytesPerSec / 1024;
+  final kb = (bytesPerSec < 0 ? 0 : bytesPerSec) / 1024;
   if (kb < 1024) return '${kb.toStringAsFixed(1)} KB/s';
-  return '${(kb / 1024).toStringAsFixed(2)} MB/s';
+  return '${(kb / 1024).toStringAsFixed(1)} MB/s';
 }
 
 String formatDuration(Duration d) {
@@ -29,13 +28,21 @@ class SpeedIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        _metric(context, Icons.arrow_upward_rounded, '上传', formatBps(uploadBytesPerSec), scheme.tertiary),
+        Expanded(
+          child: _metric(context, Icons.arrow_upward_rounded, '上传',
+              formatBps(uploadBytesPerSec), scheme.tertiary),
+        ),
         _divider(scheme),
-        _metric(context, Icons.arrow_downward_rounded, '下载', formatBps(downloadBytesPerSec), scheme.primary),
+        Expanded(
+          child: _metric(context, Icons.arrow_downward_rounded, '下载',
+              formatBps(downloadBytesPerSec), scheme.primary),
+        ),
         _divider(scheme),
-        _metric(context, Icons.timer_outlined, '时长', formatDuration(duration), scheme.secondary),
+        Expanded(
+          child: _metric(context, Icons.timer_outlined, '时长',
+              formatDuration(duration), scheme.secondary),
+        ),
       ],
     );
   }
@@ -53,7 +60,14 @@ class SpeedIndicator extends StatelessWidget {
           Text(label, style: Theme.of(context).textTheme.bodySmall),
         ]),
         const SizedBox(height: 4),
-        Text(value, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+        Text(
+          value,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+        ),
       ],
     );
   }
