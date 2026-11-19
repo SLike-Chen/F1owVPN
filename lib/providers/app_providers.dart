@@ -80,7 +80,7 @@ final protocolProvider = NotifierProvider<ProtocolController, ProtocolType>(Prot
 
 class ProtocolController extends Notifier<ProtocolType> {
   @override
-  ProtocolType build() => ProtocolType.ikev2;
+  ProtocolType build() => ProtocolType.openvpn;
   void set(ProtocolType p) => state = p;
 }
 
@@ -110,22 +110,54 @@ class ConfigsController extends Notifier<List<AppConfig>> {
   }
 }
 
-/// Seed hosts come from the project brief (known FlowVPN hostnames). They are
-/// placeholders only — latency is `null` (-> `--`) until actually measured.
-const List<VpnNode> kSeedNodes = <VpnNode>[
-  VpnNode(name: '香港 · DC1', host: 'dc1.hk.flow.host', country: 'Hong Kong', countryCode: 'HK'),
-  VpnNode(name: '香港 · DC7', host: 'dc7.hk.flow.host', country: 'Hong Kong', countryCode: 'HK'),
-  VpnNode(name: '韩国 · DC4', host: 'dc4.kr.flow.host', country: 'South Korea', countryCode: 'KR'),
-  VpnNode(name: '荷兰 · NL', host: 'nl.vpn.bewhere.co.uk', country: 'Netherlands', countryCode: 'NL'),
-];
-
 final nodesProvider = NotifierProvider<NodesController, List<VpnNode>>(NodesController.new);
 
 class NodesController extends Notifier<List<VpnNode>> {
   @override
-  List<VpnNode> build() => List<VpnNode>.of(kSeedNodes);
+  List<VpnNode> build() => <VpnNode>[];
 
-  void replace(List<VpnNode> nodes) => state = nodes;
+  void replace(List<VpnNode> nodes) {
+    state = nodes;
+    final current = ref.read(selectedNodeProvider);
+    if (nodes.isEmpty) {
+      ref.read(selectedNodeProvider.notifier).select(null);
+      return;
+    }
+    VpnNode? match;
+    if (current != null) {
+      for (final node in nodes) {
+        if (node.host == current.host) {
+          match = node;
+          break;
+        }
+      }
+    }
+    if (match == null && current == null) {
+      unawaited(_restoreSelection(nodes));
+      return;
+    }
+    ref.read(selectedNodeProvider.notifier).select(match ?? nodes.first);
+  }
+
+  Future<void> _restoreSelection(List<VpnNode> nodes) async {
+    String? host;
+    try {
+      host = await ref
+          .read(storageServiceProvider)
+          .readPref(StorageService.kSelectedNodeHost);
+    } catch (_) {}
+    if (ref.read(selectedNodeProvider) != null) return;
+    VpnNode? match;
+    if (host != null) {
+      for (final node in nodes) {
+        if (node.host == host) {
+          match = node;
+          break;
+        }
+      }
+    }
+    ref.read(selectedNodeProvider.notifier).select(match ?? nodes.first);
+  }
 
   Future<void> probeAll() async {
     final current = List<VpnNode>.of(state);
@@ -148,8 +180,19 @@ final selectedNodeProvider = NotifierProvider<SelectedNodeController, VpnNode?>(
 
 class SelectedNodeController extends Notifier<VpnNode?> {
   @override
-  VpnNode? build() => kSeedNodes.first;
-  void select(VpnNode? node) => state = node;
+  VpnNode? build() => null;
+
+  void select(VpnNode? node) {
+    state = node;
+    final host = node?.host;
+    if (host != null && host.isNotEmpty) {
+      unawaited(
+        ref
+            .read(storageServiceProvider)
+            .savePref(StorageService.kSelectedNodeHost, host),
+      );
+    }
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -178,8 +221,10 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
       ref.read(logProvider.notifier).add(level, source, message);
 
   Future<void> toggle() async {
-    if (state.busy) return;
-    if (state.connected || state.status == ConnectionStatus.unverified) {
+    if (state.status == ConnectionStatus.disconnecting) return;
+    if (state.busy ||
+        state.connected ||
+        state.status == ConnectionStatus.unverified) {
       await disconnect();
     } else {
       await connect();
@@ -189,7 +234,14 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
   Future<void> connect() async {
     final proto = ref.read(protocolProvider);
     final node = ref.read(selectedNodeProvider);
-    if (node == null) {
+    final cfg = ref.read(configsProvider.notifier).firstOkFor(proto);
+    final fallbackHost = cfg?.openVpn?.primaryRemote?.host ??
+        cfg?.ikev2?.gateway ??
+        (cfg?.wireGuard?.peers.isNotEmpty == true
+            ? cfg!.wireGuard!.peers.first.endpointHost
+            : null);
+    final host = node?.host ?? fallbackHost;
+    if (host == null || host.isEmpty) {
       _sink(LogLevel.warning, 'App', '未选择节点，无法连接');
       state = state.copyWith(status: ConnectionStatus.error, message: '未选择节点');
       return;
@@ -201,12 +253,14 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     final storage = ref.read(storageServiceProvider);
     String? username;
     String? password;
+    String? vpnPassword;
     String? tlsHost;
     int? sshPort;
     int? sshTargetPort;
     try {
       username = await storage.readUsername();
       password = await storage.readPassword();
+      vpnPassword = await storage.readVpnPassword();
       final th = await storage.readPref(StorageService.kTlsTunnelHost);
       if (th != null && th.trim().isNotEmpty) tlsHost = th.trim();
       sshPort = int.tryParse(await storage.readPref(StorageService.kSshPort) ?? '');
@@ -217,16 +271,16 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     WireGuardConfig? wg;
     OpenVpnConfig? ovpn;
     Ikev2Profile? ikev2;
-    final cfg = ref.read(configsProvider.notifier).firstOkFor(proto);
     if (cfg != null) {
       wg = cfg.wireGuard;
       ovpn = cfg.openVpn;
       ikev2 = cfg.ikev2;
     }
     final backend = createBackend(proto, _sink,
-        host: node.host,
+        host: host,
         username: username,
         password: password,
+        vpnPassword: vpnPassword,
         wireGuard: wg,
         openVpn: ovpn,
         ikev2: ikev2,
@@ -235,7 +289,8 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
         sshTargetPort: sshTargetPort);
     _backend = backend;
     _sub = backend.changes.listen((s) => state = s);
-    _sink(LogLevel.info, proto.label, '目标节点 ${node.name} (${node.host})');
+    final targetName = node?.name ?? host;
+    _sink(LogLevel.info, proto.label, '目标节点 $targetName ($host)');
     await backend.connect();
     // ensure the final state is reflected deterministically (stream delivery is async)
     state = backend.snapshot;

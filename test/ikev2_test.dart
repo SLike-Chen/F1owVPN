@@ -9,7 +9,7 @@ const _json = '''
   "name": "香港 DC1",
   "type": "ikev2-eap",
   "remote": {"addr": "dc1.hk.flow.host", "port": 500, "id": "flow.host"},
-  "local": {"eap_id": "270468323@qq.com"},
+  "local": {"eap_id": "user@example.com"},
   "ike-proposal": "aes256-sha256-modp2048",
   "esp-proposal": "aes256-sha256",
   "dns-servers": ["1.1.1.1"]
@@ -21,8 +21,8 @@ void main() {
     final p = Ikev2ProfileParser.parse(_json);
     final m = p.toSystemProfileMap(username: 'fallback', password: 'pw');
     expect(m['server'], 'dc1.hk.flow.host');
-    expect(m['identity'], 'dc1.hk.flow.host');
-    expect(m['username'], '270468323@qq.com');
+    expect(m['identity'], 'flow.host');
+    expect(m['username'], 'user@example.com');
     expect(m['password'], 'pw');
     expect((m['dnsServers'] as List).first, '1.1.1.1');
   });

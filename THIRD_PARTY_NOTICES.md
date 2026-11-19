@@ -19,16 +19,21 @@
 | dartssh2 | 4.1.0 | MIT |
 | socks5_proxy | 2.1.2 | MIT |
 
-## Android 原生依赖（计划/待接入）
+## Android 原生依赖
 
 | 组件 | 版本 | 许可证 | 义务 |
 |---|---|---|---|
-| OpenVPN 3 / ics-openvpn（openvpn_flutter 封装） | ics-openvpn 2.6.x / openvpn_flutter 2.0.0 | **GPLv2**（ics-openvpn） | 分发须提供对应源码/书面要约；关于页声明 |
+| openvpn_flutter | 2.0.0 | **GPL-3.0** | 分发须提供对应源码/书面要约；关于页声明 |
+| ics-openvpn（随 openvpn_flutter 引入） | 2.7.x | **GPL-2.0** | 同上；分发 APK 时须一并履行 GPL 义务 |
 | strongSwan（IKEv2/IPSec） | 系统/AAR | **GPLv2**（strongSwan） | 同上 |
 | WireGuard Android Tunnel | `com.wireguard.android:tunnel:1.0.20260102` | MIT / Apache-2.0 | 保留版权与许可声明 |
 | sshj | 0.40.0 | Apache-2.0 | 保留 NOTICE |
 | hev-socks5-tunnel | — | MIT | 保留声明 |
 
-> 注意：不能因为第三方库“作为依赖引入”就认为无许可证义务。对 AAR、SO、原生库、Flutter 插件需分别核查许可证。ics-openvpn / strongSwan 的 GPLv2 义务在分发 APK 时尤其需要履行。
+> 注意：不能因为第三方库“作为依赖引入”就认为无许可证义务。OpenVPN 引擎（openvpn_flutter + ics-openvpn）为 GPL，**公开分发 APK 时必须同时提供对应源码或书面要约**（本仓库即为对应源码）。若只在本机自用，则不分发、不触发对外提供义务。
+
+## 协议素材
+
+- `assets/ovpn/fort_funston_{ca,cert,key}.pem` 与官方 FlowVPN Android APK 内置的 OpenVPN 客户端证书一致，仅用于登录本账号的 FlowVPN 服务；不属于开源许可素材，请勿单独分发。
 
 （本文件为阶段性清单，随原生依赖实际接入持续更新。）

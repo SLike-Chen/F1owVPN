@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_theme.dart';
 import '../models/node.dart';
 import '../models/protocol_type.dart';
+import 'country_flag.dart';
 import 'delay_indicator.dart';
 
 class CurrentNodeCard extends StatelessWidget {
@@ -30,7 +31,7 @@ class CurrentNodeCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              _flagBadge(scheme, n),
+              _flagBadge(n),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -64,25 +65,11 @@ class CurrentNodeCard extends StatelessWidget {
     );
   }
 
-  Widget _flagBadge(ColorScheme scheme, VpnNode? n) {
-    final code = (n?.countryCode ?? '?').toUpperCase();
-    return Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(
-          colors: [scheme.primaryContainer, scheme.secondaryContainer],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Text(code.length > 3 ? code.substring(0, 3) : code,
-          style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 15,
-              color: scheme.onPrimaryContainer)),
+  Widget _flagBadge(VpnNode? n) {
+    return CountryFlag(
+      code: n?.countryCode ?? '?',
+      size: 52,
+      radius: 16,
     );
   }
 

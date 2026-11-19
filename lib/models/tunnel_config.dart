@@ -56,6 +56,7 @@ class OpenVpnConfig {
   final bool hasInlineCert;
   final bool hasInlineKey;
   final String? cipher;
+  final String? raw;
 
   const OpenVpnConfig({
     required this.remotes,
@@ -66,6 +67,7 @@ class OpenVpnConfig {
     required this.hasInlineCert,
     required this.hasInlineKey,
     this.cipher,
+    this.raw,
   });
 
   OpenVpnRemote? get primaryRemote => remotes.isEmpty ? null : remotes.first;

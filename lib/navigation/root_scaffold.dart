@@ -6,6 +6,7 @@ import '../views/configs/configs_view.dart';
 import '../views/dashboard/dashboard_view.dart';
 import '../views/logs/logs_view.dart';
 import '../views/nodes/nodes_view.dart';
+import '../widgets/fade_indexed_stack.dart';
 
 class RootScaffold extends ConsumerWidget {
   const RootScaffold({super.key});
@@ -21,7 +22,7 @@ class RootScaffold extends ConsumerWidget {
     ];
     return Scaffold(
       body: SafeArea(
-        child: IndexedStack(index: index, children: pages),
+        child: FadeIndexedStack(index: index, children: pages),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,

@@ -159,6 +159,7 @@ class ConfigParsers {
         hasInlineCert: hasCert,
         hasInlineKey: hasKey,
         cipher: cipher,
+        raw: raw,
       ),
       const [],
     );

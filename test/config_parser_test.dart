@@ -113,7 +113,7 @@ MIIB
   "name": "香港 DC1",
   "type": "ikev2-eap",
   "remote": {"addr": "dc1.hk.flow.host", "port": 500, "id": "flow.host", "certreq": true},
-  "local": {"id": "", "eap_id": "270468323@qq.com"},
+  "local": {"id": "", "eap_id": "user@example.com"},
   "ike-proposal": "aes256-sha256-modp2048",
   "esp-proposal": "aes256-sha256",
   "dns-servers": ["1.1.1.1", "8.8.8.8"],
@@ -134,9 +134,9 @@ MIIB
       final s = p.toCharonSettings(username: 'fallback', password: 'secret');
       expect(s['connection.type'], 'ikev2-eap');
       expect(s['connection.server'], 'dc1.hk.flow.host');
-      expect(s['connection.server_identity'], 'dc1.hk.flow.host');
+      expect(s['connection.server_identity'], 'flow.host');
       expect(s['connection.remote_id'], 'flow.host');
-      expect(s['connection.username'], '270468323@qq.com');
+      expect(s['connection.username'], 'user@example.com');
       expect(s['connection.ike_proposal'], 'aes256-sha256-modp2048');
       expect(s['global.mtu'], '1400');
     });
@@ -151,7 +151,7 @@ MIIB
       final cfg = OvpnBuilder.build(
         remoteHost: 'dc1.hk.flow.host',
         port: 1194,
-        username: '270468323@qq.com',
+        username: 'user@example.com',
         password: 'pw',
         ca: 'CA_PEM',
         cert: 'CERT_PEM',
@@ -160,7 +160,7 @@ MIIB
       expect(cfg, contains('remote dc1.hk.flow.host 1194 tcp-client'));
       expect(cfg, contains('dev tun'));
       expect(cfg, contains('socket-flags TCP_NODELAY'));
-      expect(cfg, contains('<auth-user-pass>\n270468323@qq.com\npw\n</auth-user-pass>'));
+      expect(cfg, contains('<auth-user-pass>\nuser@example.com\npw\n</auth-user-pass>'));
       expect(cfg, contains('<ca>\nCA_PEM\n</ca>'));
     });
   });

@@ -28,6 +28,11 @@ dependencies:
   dartssh2: ^4.1.0
   # SOCKS5 helper
   socks5_proxy: ^2.1.2
+  http: ^1.6.0
+  asn1lib: ^1.6.8
+  pointycastle: ^4.0.0
+  crypto: ^3.0.8
+  openvpn_flutter: ^2.0.0
 
 dev_dependencies:
   flutter_test:
@@ -38,3 +43,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/flags/
+    - assets/ovpn/

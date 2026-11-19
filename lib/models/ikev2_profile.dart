@@ -35,10 +35,11 @@ class Ikev2Profile {
     this.excludedSubnets = const [],
   });
 
-  /// Server identity for strongSwan. The official app sets `server_identity`
-  /// to the gateway host (mGatewayIdentity = profile.getGateway()); we mirror
-  /// that value here (remote.id is only used as `remote_id`).
-  String get serverIdentity => gateway;
+  /// Server identity for strongSwan / Android's Ikev2VpnProfile. `ss.php`
+  /// consistently returns `remote.id = flow.host`; fall back to the gateway
+  /// only when the server omits it.
+  String get serverIdentity =>
+      (remoteId != null && remoteId!.isNotEmpty) ? remoteId! : gateway;
 
   /// Produce the strongSwan `connection.*` / `global.*` settings map the same
   /// way CharonVpnService does when it serialises a profile.

@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:openvpn_flutter/openvpn_flutter.dart';
+
 import '../models/connection_state.dart';
 import '../models/ikev2_profile.dart';
 import '../models/log_entry.dart';
 import '../models/protocol_type.dart';
 import '../models/tunnel_config.dart';
 import '../services/ikev2_native.dart';
-import '../services/openvpn_native.dart';
+import '../services/ovpn_builder.dart';
 import '../services/ssh_tunnel.dart';
 import '../services/tls_tunnel.dart';
 import '../services/wireguard_codec.dart';
@@ -66,40 +69,316 @@ class WireGuardBackend extends BaseBackend {
   }
 }
 
+/// Real OpenVPN tunnel through openvpn_flutter (ics-openvpn + OpenVPN 2.7).
+///
+/// FlowVPN accounts authenticate with the Fort-Funston client certificate the
+/// official app ships plus `auth-user-pass`, over TCP 1194. When the user
+/// imported an `.ovpn` file that raw profile is used as-is; otherwise the
+/// profile is assembled from the selected node and the bundled assets.
 class OpenVPNBackend extends BaseBackend {
-  OpenVPNBackend(LogSink log, {this.config, OpenVpnNative? native})
-      : _native = native ?? OpenVpnNative(),
-        super(ProtocolType.openvpn, log);
+  OpenVPNBackend(
+    LogSink log, {
+    this.config,
+    this.host,
+    this.username,
+    this.password,
+  }) : super(ProtocolType.openvpn, log);
+
+  static const String certAsset = 'assets/ovpn/fort_funston_cert.pem';
+  static const String keyAsset = 'assets/ovpn/fort_funston_key.pem';
+  static const String caAsset = 'assets/ovpn/fort_funston_ca.pem';
 
   final OpenVpnConfig? config;
-  final OpenVpnNative _native;
+  final String? host;
+  final String? username;
+  final String? password;
+
+  OpenVPN? _engine;
+  StreamSubscription<VPNStage>? _stageSub;
+  StreamSubscription<VpnStatus>? _statusSub;
+  StreamSubscription<VpnLog>? _logSub;
+  bool _stopRequested = false;
+  int _autoRetries = 0;
+  Timer? _retryTimer;
+  Timer? _connectTimeout;
 
   @override
-  String get unimplementedReason => config == null
-      ? '未导入 OpenVPN 配置（.ovpn），未验证。'
-      : 'OpenVPN 原生内核（openvpn_flutter / ics-openvpn）未接入，未验证。';
+  String get unimplementedReason {
+    if (config != null || (host != null && host!.trim().isNotEmpty)) {
+      return 'OpenVPN 未就绪';
+    }
+    return '未选择节点，也未导入 OpenVPN 配置（.ovpn）。';
+  }
 
   @override
   Future<void> connect() async {
-    final c = config;
-    if (c == null) {
-      emit(snapshot.copyWith(
-          status: ConnectionStatus.unverified, message: '未导入 OpenVPN 配置（.ovpn），未验证'));
+    _stopRequested = false;
+    _connectTimeout?.cancel();
+    final remoteHost = _effectiveHost();
+    if (remoteHost == null) {
+      _emitStatus(ConnectionStatus.error, '未选择节点，无法连接');
       return;
     }
-    emit(snapshot.copyWith(
-        status: ConnectionStatus.connecting, message: '准备 OpenVPN 配置…', protocol: type.label));
-    final supported = await _native.isSupported();
-    if (!supported) {
-      emit(snapshot.copyWith(
-          status: ConnectionStatus.unverified,
-          message: 'OpenVPN 配置已解析（remote ${c.primaryRemote}），原生内核未接入（isSupported=false），未验证'));
+    final user = username?.trim() ?? '';
+    final pass = password ?? '';
+    if (user.isEmpty) {
+      _emitStatus(ConnectionStatus.error, '登录信息已失效，请重新登录');
       return;
     }
+    if (pass.isEmpty) {
+      _emitStatus(ConnectionStatus.error, '尚未获取连接密码，请先完成一次验证');
+      return;
+    }
+
+    _emitStatus(ConnectionStatus.connecting, '正在准备 OpenVPN 配置…');
+    String profile;
+    try {
+      profile = await _buildProfile(remoteHost, user, pass);
+    } catch (e) {
+      log(LogLevel.error, type.label, 'OpenVPN 配置准备失败：$e');
+      _emitStatus(ConnectionStatus.error, 'OpenVPN 配置准备失败：$e');
+      return;
+    }
+
+    final engine = OpenVPN(
+      onVpnStageChanged: _onStage,
+      onVpnStatusChanged: (status) {
+        if (status != null) _onStatus(status);
+      },
+    );
+    _engine = engine;
+    _stageSub = engine.stageStream.listen((stage) => _onStage(stage, stage.name));
+    _statusSub = engine.statusStream.listen(_onStatus);
+    _logSub = engine.logStream.listen(_onLog);
+
+    log(LogLevel.info, type.label, '连接 $remoteHost:1194/tcp（证书 + 账号认证）');
+    try {
+      await engine.initialize(
+        showTrafficInNotification: true,
+        disconnectOnTaskRemoved: false,
+      );
+      final started = await engine.connect(
+        profile,
+        'FlowVPN',
+        username: user,
+        password: pass,
+      );
+      if (!started && snapshot.status != ConnectionStatus.error) {
+        _emitStatus(ConnectionStatus.error, '未能启动 VPN，请检查系统授权');
+      } else if (started) {
+        _connectTimeout = Timer(const Duration(seconds: 40), () {
+          if (_stopRequested) return;
+          if (snapshot.status == ConnectionStatus.connecting ||
+              snapshot.status == ConnectionStatus.reconnecting) {
+            log(LogLevel.warning, type.label, '连接超时（40 秒），已停止本次连接');
+            _emitStatus(ConnectionStatus.error, '该节点无响应，请更换节点后重试');
+            unawaited(_releaseEngine(stopSession: true));
+          }
+        });
+      }
+    } catch (e) {
+      log(LogLevel.error, type.label, 'OpenVPN 启动失败：$e');
+      _emitStatus(ConnectionStatus.error, 'OpenVPN 启动失败：$e');
+      await _releaseEngine(stopSession: true);
+    }
+  }
+
+  Future<String> _buildProfile(String remoteHost, String user, String pass) async {
+    final raw = config?.raw;
+    if (raw != null && raw.trim().isNotEmpty) return raw;
+    final ca = await rootBundle.loadString(caAsset);
+    final cert = await rootBundle.loadString(certAsset);
+    final key = await rootBundle.loadString(keyAsset);
+    return OvpnBuilder.build(
+      remoteHost: remoteHost,
+      username: user,
+      password: pass,
+      ca: ca,
+      cert: cert,
+      key: key,
+    );
+  }
+
+  String? _effectiveHost() {
+    final raw = config?.raw;
+    if (raw != null && raw.trim().isNotEmpty) {
+      final remote = config?.primaryRemote;
+      if (remote != null && remote.host.trim().isNotEmpty) {
+        return remote.host.trim();
+      }
+    }
+    final h = host?.trim();
+    if (h != null && h.isNotEmpty) return h;
+    final remote = config?.primaryRemote;
+    if (remote != null && remote.host.trim().isNotEmpty) {
+      return remote.host.trim();
+    }
+    return null;
+  }
+
+  void _onStage(VPNStage stage, String raw) {
+    log(LogLevel.debug, type.label, 'stage: $raw');
+    switch (stage) {
+      case VPNStage.prepare:
+        _emitStatus(ConnectionStatus.connecting, '等待系统 VPN 授权…');
+      case VPNStage.authenticating:
+      case VPNStage.authentication:
+      case VPNStage.auth_pending:
+        _emitStatus(ConnectionStatus.connecting, '正在验证账号…');
+      case VPNStage.connected:
+        _connectTimeout?.cancel();
+        _autoRetries = 0;
+        _emitStatus(ConnectionStatus.connected, '已连接 · ${_effectiveHost() ?? ''}');
+        log(LogLevel.info, type.label, 'OpenVPN 隧道已建立');
+      case VPNStage.reconnect:
+        _emitStatus(ConnectionStatus.reconnecting, '连接中断，正在重连…');
+      case VPNStage.disconnecting:
+      case VPNStage.exiting:
+        _emitStatus(ConnectionStatus.disconnecting, '正在断开…');
+      case VPNStage.disconnected:
+        _connectTimeout?.cancel();
+        if (_stopRequested ||
+            snapshot.status == ConnectionStatus.disconnecting ||
+            snapshot.status == ConnectionStatus.connected ||
+            snapshot.status == ConnectionStatus.reconnecting) {
+          emit(ConnectionSnapshot.idle.copyWith(protocol: type.label));
+        }
+      case VPNStage.denied:
+        _connectTimeout?.cancel();
+        _emitStatus(ConnectionStatus.error, '已取消系统 VPN 授权');
+      case VPNStage.auth_failed:
+        _connectTimeout?.cancel();
+        _emitStatus(ConnectionStatus.error, '账号或密码被服务器拒绝');
+      case VPNStage.no_network:
+        _emitStatus(ConnectionStatus.connecting, '网络不可用，等待网络恢复…');
+      case VPNStage.paused:
+        _emitStatus(ConnectionStatus.connecting, 'VPN 已暂停，等待恢复…');
+      case VPNStage.error:
+        _connectTimeout?.cancel();
+        if (!_stopRequested && _autoRetries < 3) {
+          _autoRetries++;
+          final delay = Duration(seconds: 2 * _autoRetries);
+          log(
+            LogLevel.warning,
+            type.label,
+            '连接被系统中断，$delay 后自动恢复（$_autoRetries/3）',
+          );
+          _emitStatus(ConnectionStatus.reconnecting, '连接中断，正在自动恢复…');
+          _retryTimer?.cancel();
+          _retryTimer = Timer(delay, _autoReconnect);
+        } else {
+          unawaited(_reportEngineError());
+        }
+      default:
+        if (stage.isConnecting) {
+          _emitStatus(ConnectionStatus.connecting, _stageLabel(stage));
+        }
+    }
+  }
+
+  String _stageLabel(VPNStage stage) => switch (stage) {
+        VPNStage.resolve => '正在解析服务器地址…',
+        VPNStage.tcp_connect || VPNStage.udp_connect => '正在连接服务器…',
+        VPNStage.wait_connection => '等待服务器响应…',
+        VPNStage.get_config => '正在获取服务器配置…',
+        VPNStage.assign_ip || VPNStage.add_routes => '正在配置网络…',
+        VPNStage.vpn_generate_config => '正在生成配置…',
+        _ => '正在连接…',
+      };
+
+  Future<void> _reportEngineError() async {
+    String? detail;
+    try {
+      detail = await _engine?.lastError();
+    } catch (_) {}
+    final message = (detail == null || detail.trim().isEmpty)
+        ? 'OpenVPN 连接失败，请查看日志'
+        : 'OpenVPN 连接失败：${detail.trim()}';
+    log(LogLevel.error, type.label, message);
+    _emitStatus(ConnectionStatus.error, message);
+  }
+
+  Future<void> _autoReconnect() async {
+    if (_stopRequested) return;
+    await _releaseEngine(stopSession: true);
+    if (_stopRequested) return;
+    await connect();
+  }
+
+  void _onStatus(VpnStatus status) {
+    if (snapshot.status != ConnectionStatus.connected) return;
+    final duration = status.connectedOn == null
+        ? snapshot.duration
+        : DateTime.now().difference(status.connectedOn!);
     emit(snapshot.copyWith(
-        status: ConnectionStatus.unverified,
-        message: 'OpenVPN 配置已解析（remote ${c.primaryRemote}），原生内核已就绪（证书/数据面待接入），未验证'));
-    log(LogLevel.warning, type.label, 'OpenVPN 原生内核就绪（占位）；证书/数据面待接入，未验证');
+      duration: duration.isNegative ? Duration.zero : duration,
+      uploadBytesPerSec: status.speedOut ?? 0,
+      downloadBytesPerSec: status.speedIn ?? 0,
+    ));
+  }
+
+  void _onLog(VpnLog entry) {
+    final level = switch (entry.level) {
+      VpnLogLevel.debug || VpnLogLevel.verbose => LogLevel.debug,
+      VpnLogLevel.info => LogLevel.info,
+      VpnLogLevel.warning => LogLevel.warning,
+      VpnLogLevel.error => LogLevel.error,
+    };
+    log(level, type.label, entry.message);
+  }
+
+  void _emitStatus(ConnectionStatus status, String message) {
+    emit(snapshot.copyWith(
+      status: status,
+      message: message,
+      protocol: type.label,
+      uploadBytesPerSec:
+          status == ConnectionStatus.connected ? snapshot.uploadBytesPerSec : 0,
+      downloadBytesPerSec:
+          status == ConnectionStatus.connected ? snapshot.downloadBytesPerSec : 0,
+      duration:
+          status == ConnectionStatus.connected ? snapshot.duration : Duration.zero,
+    ));
+  }
+
+  @override
+  Future<void> disconnect() async {
+    _stopRequested = true;
+    _connectTimeout?.cancel();
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    log(LogLevel.info, type.label, '断开 OpenVPN');
+    _emitStatus(ConnectionStatus.disconnecting, '正在断开…');
+    await _releaseEngine(stopSession: true);
+    emit(ConnectionSnapshot.idle.copyWith(protocol: type.label));
+  }
+
+  Future<void> _releaseEngine({required bool stopSession}) async {
+    final engine = _engine;
+    _engine = null;
+    await _stageSub?.cancel();
+    await _statusSub?.cancel();
+    await _logSub?.cancel();
+    _stageSub = null;
+    _statusSub = null;
+    _logSub = null;
+    if (engine == null) return;
+    if (stopSession) {
+      try {
+        await engine.disconnect();
+      } catch (_) {}
+    }
+    engine.dispose();
+  }
+
+  @override
+  Future<void> dispose() async {
+    _connectTimeout?.cancel();
+    _connectTimeout = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    await _releaseEngine(stopSession: true);
+    await super.dispose();
   }
 }
 
@@ -374,6 +653,7 @@ TunnelBackend createBackend(
   String? host,
   String? username,
   String? password,
+  String? vpnPassword,
   WireGuardConfig? wireGuard,
   OpenVpnConfig? openVpn,
   Ikev2Profile? ikev2,
@@ -386,7 +666,13 @@ TunnelBackend createBackend(
     case ProtocolType.wireguard:
       return WireGuardBackend(log, config: wireGuard);
     case ProtocolType.openvpn:
-      return OpenVPNBackend(log, config: openVpn);
+      return OpenVPNBackend(log,
+          config: openVpn,
+          host: host,
+          username: username,
+          password: (vpnPassword != null && vpnPassword.isNotEmpty)
+              ? vpnPassword
+              : (openVpn?.raw != null ? password : null));
     case ProtocolType.ikev2:
       return Ikev2Backend(log, profile: ikev2, username: username, password: password);
     case ProtocolType.tlsHttps:

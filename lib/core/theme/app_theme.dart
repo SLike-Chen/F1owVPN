@@ -26,12 +26,15 @@ ThemeData buildAppTheme({required Color seed, required Brightness brightness}) {
 
 ThemeData buildFromScheme(ColorScheme scheme) {
   final isDark = scheme.brightness == Brightness.dark;
+  final cardColor = isDark ? const Color(0xFF171B22) : scheme.surfaceContainerLow;
+  final fieldColor =
+      isDark ? const Color(0xFF1D232C) : scheme.surfaceContainerHighest.withValues(alpha: 0.55);
   final base = ThemeData(useMaterial3: true, colorScheme: scheme);
   return base.copyWith(
     scaffoldBackgroundColor: isDark ? const Color(0xFF0E1116) : scheme.surface,
     cardTheme: CardThemeData(
       elevation: 0,
-      color: isDark ? const Color(0xFF171B22) : scheme.surfaceContainerLow,
+      color: cardColor,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kRadius)),
       margin: EdgeInsets.zero,
     ),
@@ -40,12 +43,80 @@ ThemeData buildFromScheme(ColorScheme scheme) {
       elevation: 0,
       centerTitle: false,
       foregroundColor: scheme.onSurface,
+      titleTextStyle: base.textTheme.titleLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        color: scheme.onSurface,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 68,
       backgroundColor: isDark ? const Color(0xFF12161C) : scheme.surfaceContainer,
       indicatorColor: scheme.primary.withValues(alpha: 0.18),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: fieldColor,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: 0.55),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.primary, width: 1.6),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.error, width: 1.6),
+      ),
+      labelStyle: TextStyle(color: scheme.onSurfaceVariant),
+      hintStyle: TextStyle(color: scheme.outline),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        side: BorderSide(color: scheme.outlineVariant),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: scheme.outlineVariant.withValues(alpha: 0.35),
+      space: 1,
+    ),
+    listTileTheme: const ListTileThemeData(
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: scheme.primary,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

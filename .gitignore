@@ -48,3 +48,15 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local protocol capture / debugging artifacts (may contain session cookies
+# or account data). Never commit these.
+_*.html
+_*.txt
+_*.png
+_*.log
+_*.js
+_captcha/
+_login_state/
+*.ovpn
+e2e/

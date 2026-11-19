@@ -7,18 +7,36 @@
 | 协议 | 参数解析/构建 | 传输/适配 | 原生内核 + TUN | 真实连通 |
 |---|---|---|---|---|
 | WireGuard | ✅ .conf 解析 + toConf/toUapi | ✅ MethodChannel 桥（Kotlin 诚实桩） | ⛔ 待接入（GoBackend） | 未验证 |
-| OpenVPN | ✅ .ovpn 解析 + 模板构建 | —（需原生 OpenVPN） | ⛔ 待接入（ics-openvpn/OpenVPN3） | 未验证 |
+| OpenVPN | ✅ .ovpn 解析 + 官方模板构建 | ✅ `openvpn_flutter` 2.0.0（ics-openvpn） | ✅ Android VpnService + tun0 | ✅ 日本 `dc1.jp` 实测连通，出口 `103.200.30.30` |
 | IKEv2 / IPSec | ✅ ss.php profile 解析 + charon/系统 Profile 映射 | ✅ MethodChannel 桥（Kotlin 诚实桩） | ⛔ 待接入（系统 Ikev2VpnProfile / strongSwan） | 未验证 |
 | TLS HTTPS | – | ✅ 外层 TLS443 + HTTP CONNECT（回环测试通过） | ⛔ 待接入（OpenVPN + TUN） | 未验证 |
 | TLS SMTP | – | ✅ 外层 TLS465 + 伪 SMTP（回环测试通过） | ⛔ 待接入（OpenVPN + TUN） | 未验证 |
 | SSH | – | ✅ dartssh2 direct-tcpip → 127.0.0.1:1194 | ⛔ 待接入（TUN） | 未验证 |
 
+## 账号与凭据链路
+
+| 环节 | 实现 | 状态 |
+|---|---|---|
+| 节点列表 | `GET/POST /vpn/android/getServers.php`，RSA(ue/ue2) + `anydomain=true` | ✅ 实测 95 个节点 |
+| App 登录 | `/vpn/android/login.php`（官方同款参数） | ⛔ 服务端返回 200 空 body（官方客户端同样失败） |
+| VPN 连接密码 | App 内嵌客户区：`/vpn/client/index.php` + 10 图动物验证码 → 解析 `#pwdtext` | ✅ 实测一次验证后成功连接 |
+| 客户区 DNS | 系统 DNS 被污染时回退固定 IP `149.56.149.223` + SNI `www.flowvpn.com` | ✅ 本机污染环境下可用 |
+| 凭据存储 | `flutter_secure_storage`（账号、密码、VPN 密码、节点选择） | ✅ |
+
+## 稳定性 / 体验
+
+- 连接超时：40 秒无进展 → 「该节点无响应，请更换节点后重试」，不会无限转圈。
+- 进程被杀：OpenVPN 子进程被 LMKD 杀死（exit 137）时自动重连，最多 3 次退避重试。
+- 节点选择持久化：重启 App 后恢复上次节点。
+- 首次验证：原生 Flutter 验证码网格（5×2、动物中英对照、加载骨架动画、成功弹性动画），不打开 WebView。
+
 ## 模块清单
 
 - UI：`views/{dashboard,nodes,configs,logs,settings}`、`widgets/*`、`navigation/root_scaffold`。
 - 状态：`providers/app_providers.dart`（connection/logs/theme/protocol/nodes/configs）。
-- 服务：`services/{config_parsers, wireguard_codec, wireguard_native, ikev2_profile_parser, ikev2_native, tls_tunnel, ssh_tunnel, ovpn_builder, network_probe, storage_service}`。
-- Backend：`backends/{tunnel_backend, protocol_backends}`（6 实现 + 统一状态机）。
+- 服务：`services/{flow_api, flow_server_parser, flow_portal, vpn_crypto, config_parsers, wireguard_codec, wireguard_native, ikev2_profile_parser, ikev2_native, tls_tunnel, ssh_tunnel, ovpn_builder, network_probe, storage_service}`。
+- Backend：`backends/{tunnel_backend, protocol_backends}`（6 实现 + 统一状态机；OpenVPN 为真实引擎）。
+- 界面：`views/onboarding/vpn_unlock_sheet.dart`（首次连接密码验证）。
 - 模型：`models/{protocol_type, node, connection_state, log_entry, tunnel_config, ikev2_profile, app_config}`。
 - 原生：`android/.../MainActivity.kt`（WireGuard / IKEv2 MethodChannel 诚实桩）。
 
@@ -36,6 +54,7 @@
 
 ## 未完成 / 依赖环境
 
-- 原生 WireGuard/OpenVPN/IKEv2 内核 + TUN 数据面（需真实 Android 构建 + 真机）。
-- APK 构建：本沙箱对 Gradle/Maven 依赖下载限速（~7KB/s）导致 `flutter build apk` 无法完成；属环境限制。Dart 侧 `flutter analyze` 无问题、`flutter test` 全绿。
-- 真机验收（安装/启动/横竖屏/性能/连通）——未进行。
+- WireGuard / IKEv2 的原生内核 + TUN 数据面仍未接入（当前为诚实桩）。
+- 未在真机（非模拟器）上验收长稳、切换网络、弱网重连。
+- 部分节点 TCP 1194 不可达，需要用户换节点；后续可加入节点可用性探测/自动择优。
+- `login.php` 若官方恢复返回 `pe`，App 会自动保存并跳过首次验证（代码已兼容）。

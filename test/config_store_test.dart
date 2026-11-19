@@ -45,7 +45,7 @@ void main() {
     expect(container.read(configsProvider).isEmpty, isTrue);
   });
 
-  test('OpenVPN config flows into backend and reports parsed/unverified', () async {
+  test('OpenVPN config reaches backend and needs credentials before starting', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     container.read(protocolProvider.notifier).set(ProtocolType.openvpn);
@@ -54,8 +54,8 @@ void main() {
         AppConfig(name: 'o', protocol: ProtocolType.openvpn, detail: 'x', ok: true, openVpn: ov));
     await container.read(connectionProvider.notifier).connect();
     final snap = container.read(connectionProvider);
-    expect(snap.status, ConnectionStatus.unverified);
-    expect(snap.message, contains('已解析'));
+    expect(snap.status, ConnectionStatus.error);
+    expect(snap.message, contains('重新登录'));
   });
 
   test('WireGuard config flows into backend; unsupported native -> unverified', () async {

@@ -9,6 +9,8 @@ class StorageService {
 
   static const _kUser = 'flow.username';
   static const _kPass = 'flow.password';
+  static const _kVpnPass = 'flow.vpnPassword';
+  static const _kServers = 'flow.serversCsv';
   static const _kThemeMode = 'pref.themeMode';
   static const _kThemePreset = 'pref.themePreset';
   static const _kDynamic = 'pref.dynamicColor';
@@ -18,6 +20,7 @@ class StorageService {
   static const kTlsTunnelSni = 'pref.tlsTunnelSni';
   static const kSshPort = 'pref.sshPort';
   static const kSshTargetPort = 'pref.sshTargetPort';
+  static const kSelectedNodeHost = 'pref.selectedNodeHost';
 
   Future<void> saveCredentials(String username, String password) async {
     await _storage.write(key: _kUser, value: username);
@@ -28,9 +31,31 @@ class StorageService {
 
   Future<String?> readPassword() => _storage.read(key: _kPass);
 
+  /// The VPN password returned by login.php (`pe`); it is not the account
+  /// password and is only used by the tunnel.
+  Future<void> saveVpnPassword(String password) =>
+      _storage.write(key: _kVpnPass, value: password);
+
+  Future<String?> readVpnPassword() => _storage.read(key: _kVpnPass);
+
+  Future<void> clearVpnPassword() => _storage.delete(key: _kVpnPass);
+
   Future<void> clearCredentials() async {
     await _storage.delete(key: _kUser);
     await _storage.delete(key: _kPass);
+    await _storage.delete(key: _kVpnPass);
+  }
+
+  Future<void> saveServersCsv(String csv) =>
+      _storage.write(key: _kServers, value: csv);
+
+  Future<String?> readServersCsv() => _storage.read(key: _kServers);
+
+  Future<void> clearSession() async {
+    await _storage.delete(key: _kUser);
+    await _storage.delete(key: _kPass);
+    await _storage.delete(key: _kVpnPass);
+    await _storage.delete(key: _kServers);
   }
 
   Future<void> savePref(String key, String value) =>

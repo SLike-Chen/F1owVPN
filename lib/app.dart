@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme/app_theme.dart';
-import 'navigation/root_scaffold.dart';
+import 'navigation/auth_gate.dart';
 import 'providers/app_providers.dart';
 
 class FlowVpnApp extends ConsumerWidget {
@@ -33,7 +33,9 @@ class FlowVpnApp extends ConsumerWidget {
           themeMode: themeMode,
           theme: light,
           darkTheme: dark,
-          home: const RootScaffold(),
+          themeAnimationDuration: const Duration(milliseconds: 320),
+          themeAnimationCurve: Curves.easeOutCubic,
+          home: const AuthGate(),
         );
       },
     );

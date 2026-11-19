@@ -295,6 +295,10 @@ Body(form): username=<email>&password=<password>
 - 另有历史入口字符串：`https://01fibre.com/vpn/android/login.php?email=`（无 `LoginDataSource` 变体）。
 - 状态：**已确认**（端点、方法、参数）。返回体结构与校验规则 = **未验证**。
 
+> **2026-11 实测**：使用 `LoginViewModel` 的完整签名参数（`c/e/he/pe/ue`，含正确 RSA 加密与 ROT13 摘要）请求上述两个变体，均为 `HTTP 200 + Content-Length: 0`，UA 不影响结果；同环境 `getServers.php` 正常返回 95 个节点。结论：**该接口当前不可用，无法取得 `pe`**。
+>
+> 因此本项目改为在 App 内调用网页客户区 `/vpn/client/index.php`（带 10 图动物验证码），从返回 HTML 的 `id="pwdtext"` 读取 VPN 密码。该流程已在真机模拟器验证成功。
+
 ---
 
 ## 11. 节点接口（getServers）

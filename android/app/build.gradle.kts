@@ -35,6 +35,16 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    // The ics-openvpn engine runs as a separate process and loads
+    // libopenvpn.so/libovpnexec.so from the native library directory, so the
+    // native libraries must be extracted on install instead of page-aligned
+    // inside the APK.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 kotlin {
