@@ -6,14 +6,14 @@ import 'package:material_ui/material_ui.dart';
 /// rounded corners, hairline separators and restrained motion. Keep new UI on
 /// these values instead of inventing one-off paddings, radii or durations.
 abstract final class AppRadius {
-  static const double card = 22;
+  static const double card = 24;
   static const double block = 14;
   static const double chip = 10;
   static const double pill = 999;
 }
 
 abstract final class AppInfo {
-  static const String version = '0.5';
+  static const String version = '0.6';
 }
 
 abstract final class AppSpace {
@@ -37,39 +37,57 @@ abstract final class AppMotion {
 }
 
 abstract final class AppColors {
-  /// iOS system blue.
-  static const Color accentLight = Color(0xFF007AFF);
-  static const Color accentDark = Color(0xFF0A84FF);
+  /// F1ow hand-drawn icon palette.
+  static const Color brandDeep = Color(0xFF1B4FB5);
+  static const Color brandSky = Color(0xFF3DA9FC);
+  static const Color accentLight = brandDeep;
+  static const Color accentDark = Color(0xFF3F86F5);
 
-  /// iOS system semantic colours.
-  static const Color connected = Color(0xFF34C759);
-  static const Color warning = Color(0xFFFF9F0A);
-  static const Color danger = Color(0xFFFF3B30);
-  static const Color info = Color(0xFF0A84FF);
-  static const Color favorite = Color(0xFFFF9F0A);
+  static const Color connected = Color(0xFF2BB673);
+  static const Color warning = Color(0xFFF3A21B);
+  static const Color danger = Color(0xFFE5484D);
+  static const Color info = brandSky;
+  static const Color favorite = Color(0xFFF4B740);
 
-  /// iOS grouped surfaces.
-  static const Color pageLight = Color(0xFFF2F2F7);
-  static const Color pageDark = Color(0xFF000000);
-  static const Color cardLight = Color(0xFFFFFFFF);
-  static const Color cardDark = Color(0xFF1C1C1E);
-  static const Color toneLight = Color(0xFFEFEFF4);
-  static const Color toneDark = Color(0xFF2C2C2E);
-  static const Color separatorLight = Color(0xFF3C3C43);
-  static const Color separatorDark = Color(0xFF545458);
+  /// Cool light-blue page and translucent glass surfaces.
+  static const Color pageLight = Color(0xFFF4F8FE);
+  static const Color pageDark = Color(0xFF06111F);
+  static const Color cardLight = Color(0xFFFBFDFF);
+  static const Color cardDark = Color(0xFF0F1D2E);
+  static const Color toneLight = Color(0xFFEDF3FB);
+  static const Color toneDark = Color(0xFF182B41);
+  static const Color separatorLight = Color(0xFF2457A6);
+  static const Color separatorDark = Color(0xFF8FC2FF);
 
   static Color tone(BuildContext context, double alpha) =>
       Theme.of(context).colorScheme.onSurface.withValues(alpha: alpha);
 }
 
 abstract final class AppShadows {
-  /// iOS cards barely lift off the page; dark mode relies on surface contrast.
+  /// Diffuse sea-blue ambient shadow, softer than a conventional drop shadow.
   static List<BoxShadow> card(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    if (dark) return const [];
+    if (dark) {
+      return const [
+        BoxShadow(
+          color: Color(0x33000000),
+          blurRadius: 30,
+          offset: Offset(0, 14),
+        ),
+        BoxShadow(
+          color: Color(0x1A3DA9FC),
+          blurRadius: 22,
+          offset: Offset(0, 2),
+        ),
+      ];
+    }
     return const [
-      BoxShadow(color: Color(0x0A000000), blurRadius: 18, offset: Offset(0, 6)),
-      BoxShadow(color: Color(0x05000000), blurRadius: 2, offset: Offset(0, 1)),
+      BoxShadow(
+        color: Color(0x14215FAE),
+        blurRadius: 32,
+        offset: Offset(0, 14),
+      ),
+      BoxShadow(color: Color(0x0D3DA9FC), blurRadius: 12, offset: Offset(0, 3)),
     ];
   }
 
@@ -80,6 +98,44 @@ abstract final class AppShadows {
       spreadRadius: 1 * strength,
     ),
   ];
+}
+
+abstract final class AppGradients {
+  /// Very light cool-grey-blue wash behind every page.
+  static LinearGradient page(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (dark) {
+      return const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF081524), Color(0xFF0A192A), Color(0xFF06101C)],
+        stops: [0, 0.48, 1],
+      );
+    }
+    return const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFF9FCFF), Color(0xFFEEF4FD), Color(0xFFF6FBFF)],
+      stops: [0, 0.52, 1],
+    );
+  }
+
+  /// Frosted card wash laid over the blurred backdrop.
+  static LinearGradient glass(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (dark) {
+      return const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xE6122236), Color(0xD90C1B2C)],
+      );
+    }
+    return const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xF2FFFFFF), Color(0xE6F6FAFF)],
+    );
+  }
 }
 
 /// Card surface one step above the page in both light and dark mode.
@@ -94,7 +150,7 @@ Color appCardBorder(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return scheme.brightness == Brightness.dark
       ? Colors.white.withValues(alpha: 0.06)
-      : Colors.black.withValues(alpha: 0.04);
+      : AppColors.brandDeep.withValues(alpha: 0.07);
 }
 
 Color appToneColor(BuildContext context) {
@@ -109,7 +165,7 @@ Color appSeparatorColor(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return scheme.brightness == Brightness.dark
       ? AppColors.separatorDark.withValues(alpha: 0.6)
-      : AppColors.separatorLight.withValues(alpha: 0.14);
+      : AppColors.separatorLight.withValues(alpha: 0.12);
 }
 
 /// Material You's dark palette can hand out a pastel primary. White content on

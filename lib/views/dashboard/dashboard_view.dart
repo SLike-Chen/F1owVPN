@@ -17,6 +17,7 @@ import '../../providers/session_providers.dart';
 import '../../providers/traffic_providers.dart';
 import '../../services/ip_geo.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/app_icons.dart';
 import '../../widgets/connect_button.dart';
 import '../../widgets/country_flag.dart';
 import '../../widgets/delay_indicator.dart';
@@ -112,7 +113,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               _UnlockBanner(onTap: () => showVpnUnlockSheet(context)),
             ],
             const SizedBox(height: 18),
-            _StatusHero(snapshot: snapshot, node: exitNode),
+            StatusHero(snapshot: snapshot, node: exitNode),
             const SizedBox(height: 12),
             _SpeedSection(
               uploadBytesPerSec: snapshot.uploadBytesPerSec,
@@ -139,9 +140,10 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    size: 12,
+                  AppIcon(
+                    AppIconName.security,
+                    size: 14,
+                    muted: true,
                     color: Theme.of(context).colorScheme.outline,
                   ),
                   const SizedBox(width: 5),
@@ -222,7 +224,7 @@ class _Header extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         _CircleAction(
-          icon: Icons.tune_rounded,
+          icon: AppIconName.control,
           tooltip: '设置',
           onTap: onSettings,
         ),
@@ -238,7 +240,7 @@ class _CircleAction extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final AppIconName icon;
   final String tooltip;
   final VoidCallback onTap;
 
@@ -258,7 +260,9 @@ class _CircleAction extends StatelessWidget {
             child: SizedBox(
               width: 42,
               height: 42,
-              child: Icon(icon, size: 20, color: scheme.onSurface),
+              child: Center(
+                child: AppIcon(icon, size: 22, color: scheme.onSurface),
+              ),
             ),
           ),
         ),
@@ -291,11 +295,7 @@ class _ProtocolCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.swap_horiz_rounded,
-                size: 17,
-                color: scheme.onSurfaceVariant,
-              ),
+              const AppIcon(AppIconName.protocol, size: 19),
               const SizedBox(width: 6),
               Text(
                 '协议',
@@ -366,7 +366,12 @@ class _ProtocolPill extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(protocol.icon, size: 14, color: foreground),
+                AppIcon(
+                  protocol.icon,
+                  size: 16,
+                  muted: !selected,
+                  color: selected ? null : foreground,
+                ),
                 const SizedBox(width: 5),
                 Text(
                   protocol.label,
@@ -378,7 +383,13 @@ class _ProtocolPill extends StatelessWidget {
                 ),
                 if (selected) ...[
                   const SizedBox(width: 4),
-                  Icon(Icons.check_rounded, size: 13, color: foreground),
+                  AppIcon(
+                    AppIconName.check,
+                    size: 12,
+                    muted: true,
+                    color: foreground,
+                    strokeWidth: 2.0,
+                  ),
                 ],
               ],
             ),
@@ -440,8 +451,8 @@ _HeroLook _lookFor(BuildContext context, ConnectionStatus status) {
   };
 }
 
-class _StatusHero extends ConsumerWidget {
-  const _StatusHero({required this.snapshot, required this.node});
+class StatusHero extends ConsumerWidget {
+  const StatusHero({super.key, required this.snapshot, required this.node});
 
   final ConnectionSnapshot snapshot;
   final VpnNode? node;
@@ -456,13 +467,15 @@ class _StatusHero extends ConsumerWidget {
     final connected = snapshot.status == ConnectionStatus.connected;
     final failed = probe.failed || snapshot.status == ConnectionStatus.error;
 
+    final busy = snapshot.busy;
     final tint = switch (snapshot.status) {
-      ConnectionStatus.connected => AppColors.info,
+      ConnectionStatus.connected => AppColors.brandSky,
       ConnectionStatus.error => AppColors.danger,
       ConnectionStatus.unverified => AppColors.warning,
       ConnectionStatus.connecting ||
-      ConnectionStatus.reconnecting => scheme.primary,
-      _ => scheme.onSurfaceVariant,
+      ConnectionStatus.reconnecting ||
+      ConnectionStatus.disconnecting => AppColors.brandSky,
+      _ => dark ? const Color(0xFF6C86A5) : const Color(0xFF8CA2BF),
     };
 
     final countryCode = (endpoint?.countryCode.isNotEmpty ?? false)
@@ -501,8 +514,10 @@ class _StatusHero extends ConsumerWidget {
             children: [
               Positioned.fill(
                 child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _CloudBackdropPainter(color: tone, dark: dark),
+                  child: _StatusAura(
+                    tone: tone,
+                    dark: dark,
+                    status: snapshot.status,
                   ),
                 ),
               ),
@@ -513,11 +528,7 @@ class _StatusHero extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.show_chart_rounded,
-                          size: 17,
-                          color: scheme.onSurfaceVariant,
-                        ),
+                        const AppIcon(AppIconName.status, size: 20),
                         const SizedBox(width: 6),
                         Text(
                           '状态',
@@ -529,7 +540,7 @@ class _StatusHero extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        _StateChip(look: look),
+                        _StateChip(look: look, busy: busy),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -621,7 +632,7 @@ class _StatusHero extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        ConnectButton(size: 94, compact: true),
+                        ConnectButton(size: 96, compact: true),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -665,9 +676,10 @@ class _StatusHero extends ConsumerWidget {
 }
 
 class _StateChip extends StatelessWidget {
-  const _StateChip({required this.look});
+  const _StateChip({required this.look, required this.busy});
 
   final _HeroLook look;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -682,7 +694,17 @@ class _StateChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          PulseDot(color: look.color, active: look.live, size: 6),
+          if (busy)
+            SizedBox(
+              width: 10,
+              height: 10,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.6,
+                color: look.color,
+              ),
+            )
+          else
+            PulseDot(color: look.color, active: look.live, size: 6),
           const SizedBox(width: 5),
           AnimatedSwitcher(
             duration: AppMotion.normal,
@@ -725,7 +747,7 @@ class _CountryBlob extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: emoji.isEmpty
-          ? Icon(Icons.public_rounded, size: 22, color: scheme.onSurfaceVariant)
+          ? const AppIcon(AppIconName.nodesNav, size: 24)
           : Text(emoji, style: const TextStyle(fontSize: 23)),
     );
   }
@@ -842,58 +864,226 @@ class _Metric extends StatelessWidget {
   }
 }
 
-/// Soft scalloped cloud hugging the right edge of the hero card, the same
-/// silhouette the reference dashboard uses behind its primary button.
-class _CloudBackdropPainter extends CustomPainter {
-  const _CloudBackdropPainter({required this.color, required this.dark});
+/// Animated aura behind the status card. Each connection phase gets its own
+/// motion language: calm contours when idle, expanding rings while connecting,
+/// and a slow orbital breath once the tunnel is live.
+class _StatusAura extends StatefulWidget {
+  const _StatusAura({
+    required this.tone,
+    required this.dark,
+    required this.status,
+  });
 
-  final Color color;
+  final Color tone;
   final bool dark;
+  final ConnectionStatus status;
+
+  @override
+  State<_StatusAura> createState() => _StatusAuraState();
+}
+
+class _StatusAuraState extends State<_StatusAura>
+    with TickerProviderStateMixin {
+  late final AnimationController _ambient = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 6200),
+  )..repeat();
+  late final AnimationController _transition = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 760),
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(covariant _StatusAura oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.status != widget.status) {
+      _transition.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ambient.dispose();
+    _transition.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_ambient, _transition]),
+      builder: (context, _) => CustomPaint(
+        painter: _StatusAuraPainter(
+          tone: widget.tone,
+          dark: widget.dark,
+          phase: _ambient.value,
+          reveal: Curves.easeOutCubic.transform(_transition.value),
+          status: widget.status,
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusAuraPainter extends CustomPainter {
+  const _StatusAuraPainter({
+    required this.tone,
+    required this.dark,
+    required this.phase,
+    required this.reveal,
+    required this.status,
+  });
+
+  final Color tone;
+  final bool dark;
+  final double phase;
+  final double reveal;
+  final ConnectionStatus status;
+
+  bool get _busy =>
+      status == ConnectionStatus.connecting ||
+      status == ConnectionStatus.reconnecting ||
+      status == ConnectionStatus.disconnecting;
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final cloud = Path()
-      ..addOval(
-        Rect.fromCircle(center: Offset(w * 0.74, h * 0.12), radius: h * 0.40),
-      )
-      ..addOval(
-        Rect.fromCircle(center: Offset(w * 0.95, h * 0.40), radius: h * 0.42),
-      )
-      ..addOval(
-        Rect.fromCircle(center: Offset(w * 0.88, h * 0.82), radius: h * 0.40),
-      )
-      ..addOval(
-        Rect.fromCircle(center: Offset(w * 0.60, h * 0.70), radius: h * 0.34),
-      )
-      ..addOval(
-        Rect.fromCircle(center: Offset(w * 0.52, h * 0.30), radius: h * 0.30),
-      );
+    final center = Offset(w * 0.80, h * 0.43);
+    final breath = 0.5 + 0.5 * math.sin(phase * math.pi * 2);
 
-    final paint = Paint()
-      ..color = Color.lerp(
-        color,
-        dark ? Colors.black : Colors.white,
-        dark ? 0.72 : 0.62,
-      )!.withValues(alpha: dark ? 0.42 : 0.72)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
-    canvas.drawPath(cloud, paint);
-
-    // A faint inner highlight keeps the cloud from reading as a flat blob.
-    final highlight = Paint()
-      ..color = Colors.white.withValues(alpha: dark ? 0.04 : 0.45)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 26);
+    final glowRadius = h * (_busy ? 0.62 + 0.05 * breath : 0.56);
+    final glowAlpha = switch (status) {
+      ConnectionStatus.connected => 0.25 + 0.05 * breath,
+      ConnectionStatus.connecting ||
+      ConnectionStatus.reconnecting => 0.22 + 0.10 * breath,
+      ConnectionStatus.error => 0.16,
+      ConnectionStatus.unverified => 0.12,
+      _ => dark ? 0.10 : 0.07,
+    };
     canvas.drawCircle(
-      Offset(w * 0.86, h * 0.30),
-      math.min(w, h) * 0.30,
-      highlight,
+      center,
+      glowRadius,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            tone.withValues(alpha: glowAlpha),
+            tone.withValues(alpha: 0.0),
+          ],
+          stops: const [0, 1],
+        ).createShader(Rect.fromCircle(center: center, radius: glowRadius)),
     );
+
+    switch (status) {
+      case ConnectionStatus.disconnected:
+      case ConnectionStatus.unverified:
+        final idle = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = tone.withValues(alpha: dark ? 0.18 : 0.13);
+        for (var i = 0; i < 3; i++) {
+          canvas.drawArc(
+            Rect.fromCircle(
+              center: Offset(w * 0.94, h * 0.18),
+              radius: h * (0.30 + i * 0.16),
+            ),
+            math.pi * 0.55,
+            math.pi * 0.62,
+            false,
+            idle,
+          );
+        }
+      case ConnectionStatus.connecting:
+      case ConnectionStatus.reconnecting:
+      case ConnectionStatus.disconnecting:
+        for (var i = 0; i < 3; i++) {
+          final progress = (phase + i / 3) % 1;
+          final radius = h * (0.22 + 0.42 * progress);
+          canvas.drawCircle(
+            center,
+            radius,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.4
+              ..color = tone.withValues(alpha: (1 - progress) * 0.30),
+          );
+        }
+        canvas.save();
+        canvas.translate(center.dx, center.dy);
+        canvas.rotate(phase * math.pi * 2);
+        canvas.drawArc(
+          Rect.fromCircle(center: Offset.zero, radius: h * 0.30),
+          0,
+          math.pi * 0.62,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2
+            ..strokeCap = StrokeCap.round
+            ..color = Colors.white.withValues(alpha: dark ? 0.35 : 0.72),
+        );
+        canvas.restore();
+      case ConnectionStatus.connected:
+        canvas.drawCircle(
+          center,
+          h * (0.30 + 0.025 * breath),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2
+            ..color = Colors.white.withValues(alpha: dark ? 0.14 : 0.38),
+        );
+        for (var i = 0; i < 3; i++) {
+          final angle = phase * math.pi * 2 + i * math.pi * 2 / 3;
+          final dot = Offset(
+            center.dx + math.cos(angle) * h * 0.34,
+            center.dy + math.sin(angle) * h * 0.20,
+          );
+          canvas.drawCircle(
+            dot,
+            2.2,
+            Paint()..color = AppColors.brandSky.withValues(alpha: 0.65),
+          );
+        }
+      case ConnectionStatus.error:
+        final warning = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = tone.withValues(alpha: dark ? 0.24 : 0.18);
+        for (var i = 0; i < 3; i++) {
+          final x = w * (0.72 + i * 0.09);
+          canvas.drawLine(
+            Offset(x, h * 0.18),
+            Offset(x + h * 0.10, h * 0.70),
+            warning,
+          );
+        }
+    }
+
+    if (reveal < 1) {
+      final x = w * reveal;
+      final sweep = Rect.fromLTWH(x - h * 0.22, 0, h * 0.44, h);
+      canvas.drawRect(
+        sweep,
+        Paint()
+          ..shader = LinearGradient(
+            colors: [
+              Colors.white.withValues(alpha: 0),
+              Colors.white.withValues(alpha: dark ? 0.10 : 0.40),
+              Colors.white.withValues(alpha: 0),
+            ],
+          ).createShader(sweep),
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _CloudBackdropPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.dark != dark;
+  bool shouldRepaint(covariant _StatusAuraPainter oldDelegate) =>
+      oldDelegate.tone != tone ||
+      oldDelegate.dark != dark ||
+      oldDelegate.phase != phase ||
+      oldDelegate.reveal != reveal ||
+      oldDelegate.status != status;
 }
 
 // ---------------------------------------------------------------------------
@@ -923,14 +1113,14 @@ class _SpeedSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppCardHeader(icon: Icons.speed_outlined, title: '网络速度'),
+          const AppCardHeader(icon: AppIconName.speed, title: '网络速度'),
           const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: _SpeedTile(
                   label: '上传',
-                  icon: Icons.arrow_upward_rounded,
+                  icon: AppIconName.upload,
                   color: AppColors.info,
                   bytesPerSec: uploadBytesPerSec,
                   totalBytes: totalUploadBytes,
@@ -941,7 +1131,7 @@ class _SpeedSection extends StatelessWidget {
               Expanded(
                 child: _SpeedTile(
                   label: '下载',
-                  icon: Icons.arrow_downward_rounded,
+                  icon: AppIconName.download,
                   color: AppColors.connected,
                   bytesPerSec: downloadBytesPerSec,
                   totalBytes: totalDownloadBytes,
@@ -967,7 +1157,7 @@ class _SpeedTile extends StatelessWidget {
   });
 
   final String label;
-  final IconData icon;
+  final AppIconName icon;
   final Color color;
   final int bytesPerSec;
   final int totalBytes;
@@ -987,7 +1177,7 @@ class _SpeedTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 14, color: color),
+              AppIcon(icon, size: 16, color: color),
               const SizedBox(width: 5),
               Text(
                 label,
@@ -1052,11 +1242,7 @@ class _NodeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.dns_outlined,
-                size: 17,
-                color: scheme.onSurfaceVariant,
-              ),
+              const AppIcon(AppIconName.node, size: 19),
               const SizedBox(width: 6),
               Text(
                 '节点',
@@ -1129,7 +1315,7 @@ class _RecentActivity extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppCardHeader(
-            icon: Icons.history_outlined,
+            icon: AppIconName.recent,
             title: '最近活动',
             trailing: Text(
               '最近 3 次',
@@ -1275,7 +1461,7 @@ class _UnlockBanner extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: scheme.primary.withValues(alpha: 0.14),
               ),
-              child: Icon(Icons.key_rounded, color: scheme.primary, size: 18),
+              child: AppIcon(AppIconName.key, size: 20),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1301,7 +1487,13 @@ class _UnlockBanner extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: scheme.primary, size: 20),
+            AppIcon(
+              AppIconName.chevronRight,
+              size: 17,
+              color: scheme.primary,
+              muted: true,
+              strokeWidth: 2.0,
+            ),
           ],
         ),
       ),

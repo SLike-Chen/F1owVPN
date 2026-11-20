@@ -8,6 +8,7 @@ import '../../providers/credential_providers.dart';
 import '../../providers/session_providers.dart';
 import '../../services/storage_service.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/app_icons.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
 import 'settings_pages.dart';
 
@@ -90,14 +91,14 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   title: session.email.isEmpty ? '未登录' : session.email,
                   subtitle:
                       '${ref.watch(nodesProvider).length} 个节点已缓存 · 凭据保存在本机',
-                  icon: Icons.person_rounded,
+                  icon: AppIconName.account,
                   iconColor: scheme.primary,
                   showChevron: false,
                   trailing: IconButton(
                     tooltip: '刷新节点',
                     onPressed: () =>
                         ref.read(sessionProvider.notifier).refreshNodes(),
-                    icon: const Icon(Icons.sync_rounded, size: 19),
+                    icon: const AppIcon(AppIconName.refresh, size: 20),
                   ),
                 ),
                 AppRow(
@@ -105,7 +106,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   subtitle: ref.watch(vpnCredentialProvider).hasPassword
                       ? '已获取并保存在本机'
                       : '未获取，连接前需完成一次验证',
-                  icon: Icons.key_rounded,
+                  icon: AppIconName.key,
                   iconColor: ref.watch(vpnCredentialProvider).hasPassword
                       ? AppColors.connected
                       : scheme.onSurfaceVariant,
@@ -120,7 +121,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 ),
                 AppRow(
                   title: '退出登录',
-                  icon: Icons.logout_rounded,
+                  icon: AppIconName.logout,
                   destructive: true,
                   onTap: _confirmLogout,
                 ),
@@ -140,7 +141,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 AppRow(
                   title: '配置',
                   subtitle: '导入 .ovpn / .conf / .json，或手动填写',
-                  icon: Icons.folder_rounded,
+                  icon: AppIconName.config,
                   trailing: _CountBadge(count: configs.length),
                   showChevron: true,
                   onTap: () => Navigator.of(context).push(
@@ -150,7 +151,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 AppRow(
                   title: '日志',
                   subtitle: '查看隧道运行记录',
-                  icon: Icons.receipt_long_rounded,
+                  icon: AppIconName.logs,
                   trailing: _CountBadge(count: logs.length),
                   showChevron: true,
                   onTap: () => Navigator.of(
@@ -192,7 +193,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               children: [
                 AppRow(
                   title: '默认协议',
-                  icon: Icons.hub_rounded,
+                  icon: AppIconName.defaultProtocol,
                   trailing: Text(
                     ref.watch(protocolProvider).label,
                     style: TextStyle(
@@ -208,13 +209,15 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     AppRow(
                       title: '高级隧道参数',
                       subtitle: 'TLS / SSH 旁路参数，通常无需修改',
-                      icon: Icons.tune_rounded,
+                      icon: AppIconName.advanced,
                       trailing: AnimatedRotation(
                         turns: _showAdvanced ? 0.5 : 0,
                         duration: AppMotion.normal,
-                        child: Icon(
-                          Icons.expand_more_rounded,
+                        child: AppIcon(
+                          AppIconName.chevronDown,
+                          size: 16,
                           color: scheme.outline,
+                          muted: true,
                         ),
                       ),
                       onTap: () =>
@@ -249,7 +252,10 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                                         decoration: const InputDecoration(
                                           labelText: 'TLS 隧道主机',
                                           hintText: '留空则使用所选节点',
-                                          prefixIcon: Icon(Icons.dns_outlined),
+                                          prefixIcon: AppIcon(
+                                            AppIconName.node,
+                                            size: 20,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 10),
@@ -259,8 +265,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                                         decoration: const InputDecoration(
                                           labelText: 'TLS SNI',
                                           hintText: 'www.domain.com',
-                                          prefixIcon: Icon(
-                                            Icons.badge_outlined,
+                                          prefixIcon: AppIcon(
+                                            AppIconName.protocol,
+                                            size: 20,
                                           ),
                                         ),
                                       ),
@@ -326,7 +333,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 AppRow(
                   title: 'F1ow',
                   subtitle: 'v${AppInfo.version} · 独立 Android 客户端',
-                  icon: Icons.waves_rounded,
+                  icon: AppIconName.about,
                   trailing: Text(
                     AppInfo.version,
                     style: TextStyle(
@@ -338,7 +345,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 AppRow(
                   title: '开源组件',
                   subtitle: 'OpenVPN (ics-openvpn)、strongSwan、sshj、WireGuard',
-                  icon: Icons.article_rounded,
+                  icon: AppIconName.opensource,
                   showChevron: false,
                 ),
               ],
@@ -390,10 +397,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             for (final p in available)
               ListTile(
-                leading: Icon(p.icon),
+                leading: AppIcon(p.icon, size: 25),
                 title: Text(p.label),
                 subtitle: Text(p.subtitle),
-                trailing: p == current ? const Icon(Icons.check_rounded) : null,
+                trailing: p == current
+                    ? const AppIcon(AppIconName.check, size: 18)
+                    : null,
                 onTap: () => Navigator.pop(ctx, p),
               ),
             const SizedBox(height: 8),
@@ -579,7 +588,7 @@ class _ProtocolRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
       child: Row(
         children: [
-          Icon(protocol.icon, size: 19, color: scheme.onSurfaceVariant),
+          AppIcon(protocol.icon, size: 24),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

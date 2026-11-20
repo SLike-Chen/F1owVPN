@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../providers/credential_providers.dart';
+import '../../widgets/app_icons.dart';
 import '../../services/flow_portal.dart';
 
 Future<bool?> showVpnUnlockSheet(BuildContext context) {
@@ -142,8 +143,11 @@ class _VpnUnlockSheetState extends ConsumerState<VpnUnlockSheet> {
                     borderRadius: BorderRadius.circular(14),
                     color: scheme.primaryContainer,
                   ),
-                  child: Icon(Icons.verified_user_rounded,
-                      color: scheme.onPrimaryContainer),
+                  child: AppIcon(
+                    AppIconName.security,
+                    size: 26,
+                    color: scheme.onPrimaryContainer,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -152,16 +156,13 @@ class _VpnUnlockSheetState extends ConsumerState<VpnUnlockSheet> {
                     children: [
                       Text(
                         '启用 VPN 连接',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
+                        style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       Text(
                         '一次验证，之后自动连接',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -174,17 +175,14 @@ class _VpnUnlockSheetState extends ConsumerState<VpnUnlockSheet> {
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
               child: state.hasPassword
-                  ? _SuccessBody(
-                      onDone: () => Navigator.of(context).pop(true),
-                    )
+                  ? _SuccessBody(onDone: () => Navigator.of(context).pop(true))
                   : _CaptchaBody(
                       state: state,
                       challenge: challenge,
                       lastChoice: _lastChoice,
                       onChoose: _choose,
-                      onRetry: () => ref
-                          .read(vpnCredentialProvider.notifier)
-                          .start(),
+                      onRetry: () =>
+                          ref.read(vpnCredentialProvider.notifier).start(),
                     ),
             ),
           ],
@@ -218,34 +216,33 @@ class _SuccessBody extends StatelessWidget {
               shape: BoxShape.circle,
               color: Color(0xFF2E9E63),
             ),
-            child: const Icon(Icons.check_rounded, size: 52, color: Colors.white),
+            child: const AppIcon(
+              AppIconName.check,
+              size: 44,
+              color: Colors.white,
+              muted: true,
+              strokeWidth: 2.2,
+            ),
           ),
         ),
         const SizedBox(height: 18),
         Text(
           '连接密码已获取',
-          style: Theme.of(context)
-              .textTheme
-              .titleLarge
+          style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
           '已安全保存在本机，之后打开 App 即可直接连接。',
           textAlign: TextAlign.center,
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
+          style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 24),
         SizedBox(
           width: double.infinity,
           height: 50,
-          child: FilledButton(
-            onPressed: onDone,
-            child: const Text('开始使用'),
-          ),
+          child: FilledButton(onPressed: onDone, child: const Text('开始使用')),
         ),
       ],
     );
@@ -282,17 +279,20 @@ class _CaptchaBody extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 18, color: scheme.onPrimaryContainer),
+              AppIcon(
+                AppIconName.info,
+                size: 19,
+                color: scheme.onPrimaryContainer,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'FlowVPN 网页端要求完成一次人机验证才会下发连接密码。'
                   '选对下面的图片即可，之后不会再询问。',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                        height: 1.45,
-                      ),
+                    color: scheme.onPrimaryContainer,
+                    height: 1.45,
+                  ),
                 ),
               ),
             ],
@@ -307,7 +307,12 @@ class _CaptchaBody extends StatelessWidget {
           Column(
             children: [
               const SizedBox(height: 24),
-              Icon(Icons.wifi_off_rounded, size: 44, color: scheme.outline),
+              AppIcon(
+                AppIconName.wifiOff,
+                size: 44,
+                color: scheme.outline,
+                muted: true,
+              ),
               const SizedBox(height: 12),
               Text(
                 state.error ?? '验证码加载失败',
@@ -317,7 +322,7 @@ class _CaptchaBody extends StatelessWidget {
               const SizedBox(height: 16),
               FilledButton.tonalIcon(
                 onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const AppIcon(AppIconName.refresh, size: 19),
                 label: const Text('重新加载'),
               ),
             ],
@@ -331,9 +336,7 @@ class _CaptchaBody extends StatelessWidget {
                   child: Text(
                     state.error!,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall
+                    style: Theme.of(context).textTheme.bodySmall
                         ?.copyWith(color: scheme.error),
                   ),
                 ),
@@ -348,66 +351,64 @@ class _CaptchaBody extends StatelessWidget {
     PortalCaptchaChallenge challenge,
   ) {
     return [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '请选择图片：',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              if (state.submitting)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            animalLabel(challenge.prompt),
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: scheme.primary,
-                ),
-          ),
-          const SizedBox(height: 14),
-          IgnorePointer(
-            ignoring: state.submitting,
-            child: Opacity(
-              opacity: state.submitting ? 0.55 : 1,
-              child: GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: challenge.options.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 5,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 0.86,
-                ),
-                itemBuilder: (context, index) {
-                  final option = challenge.options[index];
-                  final selected = lastChoice == index;
-                  return _CaptchaTile(
-                    index: index,
-                    option: option,
-                    selected: selected,
-                    onTap: () => onChoose(index),
-                  );
-                },
-              ),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              '请选择图片：',
+              style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
-          const SizedBox(height: 12),
-          Center(
-            child: TextButton.icon(
-              onPressed: state.submitting ? null : onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('看不清，换一组'),
+          if (state.submitting)
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
             ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      Text(
+        animalLabel(challenge.prompt),
+        style: Theme.of(context).textTheme.headlineSmall
+            ?.copyWith(fontWeight: FontWeight.w900, color: scheme.primary),
+      ),
+      const SizedBox(height: 14),
+      IgnorePointer(
+        ignoring: state.submitting,
+        child: Opacity(
+          opacity: state.submitting ? 0.55 : 1,
+          child: GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: challenge.options.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 5,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.86,
+            ),
+            itemBuilder: (context, index) {
+              final option = challenge.options[index];
+              final selected = lastChoice == index;
+              return _CaptchaTile(
+                index: index,
+                option: option,
+                selected: selected,
+                onTap: () => onChoose(index),
+              );
+            },
           ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Center(
+        child: TextButton.icon(
+          onPressed: state.submitting ? null : onRetry,
+          icon: const AppIcon(AppIconName.refresh, size: 18),
+          label: const Text('看不清，换一组'),
+        ),
+      ),
     ];
   }
 }
@@ -457,14 +458,20 @@ class _CaptchaTile extends StatelessWidget {
                   ),
                 )
               else
-                Icon(Icons.image_not_supported_outlined,
-                    color: scheme.outline, size: 20),
+                AppIcon(
+                  AppIconName.imageOff,
+                  color: scheme.outline,
+                  size: 21,
+                  muted: true,
+                ),
               Positioned(
                 left: 4,
                 top: 2,
                 child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(6),
@@ -507,9 +514,8 @@ class _CaptchaLoading extends StatelessWidget {
         const SizedBox(height: 14),
         Text(
           '正在获取验证码…',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 18),
         GridView.builder(
@@ -567,8 +573,9 @@ class _PulseBoxState extends State<_PulseBox>
       builder: (context, _) => Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          color: scheme.surfaceContainerHighest
-              .withValues(alpha: 0.35 + 0.35 * _controller.value),
+          color: scheme.surfaceContainerHighest.withValues(
+            alpha: 0.35 + 0.35 * _controller.value,
+          ),
         ),
       ),
     );

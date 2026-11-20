@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_icons.dart';
+
 String formatBps(int bytesPerSec) {
   final kb = (bytesPerSec < 0 ? 0 : bytesPerSec) / 1024;
   if (kb < 1024) return '${kb.toStringAsFixed(1)} KB/s';
@@ -30,43 +32,70 @@ class SpeedIndicator extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: _metric(context, Icons.arrow_upward_rounded, '上传',
-              formatBps(uploadBytesPerSec), scheme.tertiary),
+          child: _metric(
+            context,
+            AppIconName.upload,
+            '上传',
+            formatBps(uploadBytesPerSec),
+            scheme.tertiary,
+          ),
         ),
         _divider(scheme),
         Expanded(
-          child: _metric(context, Icons.arrow_downward_rounded, '下载',
-              formatBps(downloadBytesPerSec), scheme.primary),
+          child: _metric(
+            context,
+            AppIconName.download,
+            '下载',
+            formatBps(downloadBytesPerSec),
+            scheme.primary,
+          ),
         ),
         _divider(scheme),
         Expanded(
-          child: _metric(context, Icons.timer_outlined, '时长',
-              formatDuration(duration), scheme.secondary),
+          child: _metric(
+            context,
+            AppIconName.recent,
+            '时长',
+            formatDuration(duration),
+            scheme.secondary,
+          ),
         ),
       ],
     );
   }
 
-  Widget _divider(ColorScheme scheme) =>
-      Container(width: 1, height: 30, color: scheme.outlineVariant.withValues(alpha: 0.5));
+  Widget _divider(ColorScheme scheme) => Container(
+    width: 1,
+    height: 30,
+    color: scheme.outlineVariant.withValues(alpha: 0.5),
+  );
 
-  Widget _metric(BuildContext context, IconData icon, String label, String value, Color color) {
+  Widget _metric(
+    BuildContext context,
+    AppIconName icon,
+    String label,
+    String value,
+    Color color,
+  ) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 4),
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-        ]),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIcon(icon, size: 17, color: color),
+            const SizedBox(width: 4),
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
         const SizedBox(height: 4),
         Text(
           value,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ],
     );

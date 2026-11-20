@@ -1,6 +1,9 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/design.dart';
+import 'app_icons.dart';
 
 /// Wraps a tap target with a short spring press: down quickly, release with a
 /// slight overshoot. Uses [Listener] so it composes with [InkWell] without
@@ -75,18 +78,12 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
     final content = Padding(padding: padding, child: child);
-    final decoration = BoxDecoration(
-      color: color ?? appCardColor(context),
+    final card = AppGlassSurface(
+      radius: radius,
+      color: color,
       gradient: gradient,
-      borderRadius: shape,
-      border: Border.fromBorderSide(
-        border ?? BorderSide(color: appCardBorder(context), width: 1),
-      ),
-      boxShadow: shadows ?? AppShadows.card(context),
-    );
-
-    final card = Container(
-      decoration: decoration,
+      border: border,
+      shadows: shadows,
       clipBehavior: clipBehavior,
       child: onTap == null
           ? content
@@ -95,8 +92,7 @@ class AppCard extends StatelessWidget {
               child: InkWell(
                 onTap: onTap,
                 borderRadius: shape,
-                splashColor: Theme.of(context).colorScheme.primary
-                    .withValues(alpha: 0.06),
+                splashColor: AppColors.brandSky.withValues(alpha: 0.10),
                 highlightColor: Colors.transparent,
                 child: content,
               ),
@@ -105,6 +101,59 @@ class AppCard extends StatelessWidget {
 
     if (onTap == null) return card;
     return PressableScale(child: card);
+  }
+}
+
+/// Frosted, translucent surface shared by cards, grouped lists and the nav bar.
+class AppGlassSurface extends StatelessWidget {
+  const AppGlassSurface({
+    super.key,
+    required this.child,
+    this.radius = AppRadius.card,
+    this.color,
+    this.gradient,
+    this.border,
+    this.shadows,
+    this.clipBehavior = Clip.antiAlias,
+  });
+
+  final Widget child;
+  final double radius;
+  final Color? color;
+  final Gradient? gradient;
+  final BorderSide? border;
+  final List<BoxShadow>? shadows;
+  final Clip clipBehavior;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(radius);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: shape,
+        boxShadow: shadows ?? AppShadows.card(context),
+      ),
+      child: ClipRRect(
+        borderRadius: shape,
+        clipBehavior: clipBehavior,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: color,
+              gradient:
+                  gradient ??
+                  (color == null ? AppGradients.glass(context) : null),
+              borderRadius: shape,
+              border: Border.fromBorderSide(
+                border ?? BorderSide(color: appCardBorder(context)),
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -121,7 +170,7 @@ class AppCardHeader extends StatelessWidget {
   });
 
   final String title;
-  final IconData? icon;
+  final AppIconName? icon;
   final Color? tint;
   final Widget? trailing;
   final String? subtitle;
@@ -133,8 +182,8 @@ class AppCardHeader extends StatelessWidget {
     return Row(
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 17, color: color),
-          const SizedBox(width: 6),
+          AppIcon(icon!, size: 20, color: color),
+          const SizedBox(width: 7),
         ],
         Expanded(
           child: Column(
@@ -183,7 +232,7 @@ class AppChip extends StatelessWidget {
   });
 
   final String label;
-  final IconData? icon;
+  final AppIconName? icon;
   final Color? color;
   final Color? background;
   final VoidCallback? onTap;
@@ -208,7 +257,7 @@ class AppChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: dense ? 12 : 14, color: fg),
+            AppIcon(icon!, size: dense ? 13 : 15, color: fg, muted: true),
             const SizedBox(width: 4),
           ],
           Text(
@@ -403,14 +452,7 @@ class AppGroup extends StatelessWidget {
               ),
             ),
           ),
-        Container(
-          decoration: BoxDecoration(
-            color: appCardColor(context),
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: appCardBorder(context)),
-            boxShadow: AppShadows.card(context),
-          ),
-          clipBehavior: Clip.antiAlias,
+        AppGlassSurface(
           child: Padding(
             padding: padding,
             child: Column(children: rows),
@@ -449,7 +491,7 @@ class AppRow extends StatelessWidget {
   });
 
   final String title;
-  final IconData? icon;
+  final AppIconName? icon;
   final Color? iconColor;
   final String? subtitle;
   final Widget? trailing;
@@ -467,16 +509,12 @@ class AppRow extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: tint.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icon, size: 17, color: tint),
+            SizedBox(
+              width: 32,
+              height: 32,
+              child: Center(child: AppIcon(icon!, size: 26, color: tint)),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
           ],
           Expanded(
             child: Column(
@@ -513,7 +551,13 @@ class AppRow extends StatelessWidget {
           if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           if (showChevron) ...[
             const SizedBox(width: 6),
-            Icon(Icons.chevron_right_rounded, size: 20, color: scheme.outline),
+            AppIcon(
+              AppIconName.chevronRight,
+              size: 16,
+              color: scheme.outline,
+              muted: true,
+              strokeWidth: 1.9,
+            ),
           ],
         ],
       ),

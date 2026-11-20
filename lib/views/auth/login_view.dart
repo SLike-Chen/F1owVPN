@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/design.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/session_providers.dart';
+import '../../widgets/app_icons.dart';
 import 'splash_view.dart';
 
 class LoginView extends ConsumerStatefulWidget {
@@ -48,18 +49,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
         children: [
           Positioned.fill(
             child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    scheme.surface,
-                    scheme.primary.withValues(alpha: 0.10),
-                    scheme.primary.withValues(alpha: 0.04),
-                    scheme.surface,
-                  ],
-                ),
-              ),
+              decoration: BoxDecoration(gradient: AppGradients.page(context)),
             ),
           ),
           Positioned(
@@ -138,8 +128,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                       decoration: const InputDecoration(
                                         labelText: '邮箱',
                                         hintText: 'name@example.com',
-                                        prefixIcon: Icon(
-                                          Icons.alternate_email_rounded,
+                                        prefixIcon: AppIcon(
+                                          AppIconName.account,
+                                          size: 20,
                                         ),
                                       ),
                                       validator: (v) {
@@ -164,18 +155,22 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                           busy ? null : _submit(),
                                       decoration: InputDecoration(
                                         labelText: '密码',
-                                        prefixIcon: const Icon(
-                                          Icons.lock_outline_rounded,
+                                        prefixIcon: const AppIcon(
+                                          AppIconName.key,
+                                          size: 20,
                                         ),
                                         suffixIcon: IconButton(
                                           tooltip: _obscure ? '显示密码' : '隐藏密码',
                                           onPressed: () => setState(
                                             () => _obscure = !_obscure,
                                           ),
-                                          icon: Icon(
+                                          icon: AppIcon(
                                             _obscure
-                                                ? Icons.visibility_outlined
-                                                : Icons.visibility_off_outlined,
+                                                ? AppIconName.eye
+                                                : AppIconName.eyeOff,
+                                            size: 20,
+                                            muted: true,
+                                            color: scheme.onSurfaceVariant,
                                           ),
                                         ),
                                       ),
@@ -241,9 +236,10 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
-                                        Icon(
-                                          Icons.shield_outlined,
-                                          size: 14,
+                                        AppIcon(
+                                          AppIconName.security,
+                                          size: 15,
+                                          muted: true,
                                           color: scheme.outline,
                                         ),
                                         const SizedBox(width: 6),
@@ -305,11 +301,7 @@ class _ErrorBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.error_outline_rounded,
-            size: 17,
-            color: scheme.onErrorContainer,
-          ),
+          AppIcon(AppIconName.error, size: 18, color: scheme.onErrorContainer),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

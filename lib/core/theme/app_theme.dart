@@ -10,29 +10,45 @@ const double kRadius = AppRadius.card;
 ThemeData buildAppTheme({required Brightness brightness}) {
   final isDark = brightness == Brightness.dark;
   final accent = isDark ? AppColors.accentDark : AppColors.accentLight;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: accent,
-    brightness: brightness,
-  ).copyWith(
-    primary: accent,
-    onPrimary: Colors.white,
-    primaryContainer:
-        isDark ? const Color(0xFF0B2E4F) : const Color(0xFFDCEBFF),
-    onPrimaryContainer:
-        isDark ? const Color(0xFFB9DAFF) : const Color(0xFF003A70),
-    secondary: accent,
-    onSecondary: Colors.white,
-    surface: isDark ? AppColors.cardDark : AppColors.cardLight,
-    onSurface: isDark ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E),
-    onSurfaceVariant:
-        isDark ? const Color(0xFF98989F) : const Color(0xFF6C6C70),
-    outline: isDark ? const Color(0xFF636366) : const Color(0xFFAEAEB2),
-    outlineVariant: isDark ? const Color(0xFF38383A) : const Color(0xFFD1D1D6),
-    surfaceContainerHighest:
-        isDark ? AppColors.toneDark : AppColors.toneLight,
-    error: AppColors.danger,
-    onError: Colors.white,
-  );
+  final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: brightness)
+      .copyWith(
+        primary: accent,
+        onPrimary: Colors.white,
+        primaryContainer: isDark
+            ? const Color(0xFF123A63)
+            : const Color(0xFFD9EBFF),
+        onPrimaryContainer: isDark
+            ? const Color(0xFFCFE6FF)
+            : const Color(0xFF0B3E8F),
+        secondary: isDark ? AppColors.brandSky : AppColors.brandSky,
+        onSecondary: Colors.white,
+        secondaryContainer: isDark
+            ? const Color(0xFF133A5E)
+            : const Color(0xFFE2F2FF),
+        onSecondaryContainer: isDark
+            ? const Color(0xFFBCE4FF)
+            : const Color(0xFF0A4B7A),
+        surface: isDark ? AppColors.cardDark : AppColors.cardLight,
+        onSurface: isDark ? const Color(0xFFF3F8FF) : const Color(0xFF10233F),
+        onSurfaceVariant: isDark
+            ? const Color(0xFF9CB4D0)
+            : const Color(0xFF637896),
+        outline: isDark ? const Color(0xFF6D86A4) : const Color(0xFF9DB0C9),
+        outlineVariant: isDark
+            ? const Color(0xFF2A4059)
+            : const Color(0xFFD3E1F2),
+        surfaceContainerHighest: isDark
+            ? AppColors.toneDark
+            : AppColors.toneLight,
+        error: AppColors.danger,
+        onError: Colors.white,
+        errorContainer: isDark
+            ? const Color(0xFF461B1F)
+            : const Color(0xFFFFE7E8),
+        onErrorContainer: isDark
+            ? const Color(0xFFFFC6C8)
+            : const Color(0xFF8F1D22),
+      );
 
   final base = ThemeData(
     useMaterial3: true,
@@ -43,14 +59,13 @@ ThemeData buildAppTheme({required Brightness brightness}) {
   final fieldColor = isDark ? AppColors.toneDark : AppColors.toneLight;
 
   TextStyle? title(TextStyle? style) => style?.copyWith(
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.3,
-        color: scheme.onSurface,
-      );
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.3,
+    color: scheme.onSurface,
+  );
 
   return base.copyWith(
-    scaffoldBackgroundColor:
-        isDark ? AppColors.pageDark : AppColors.pageLight,
+    scaffoldBackgroundColor: isDark ? AppColors.pageDark : AppColors.pageLight,
     canvasColor: isDark ? AppColors.pageDark : AppColors.pageLight,
     cardTheme: CardThemeData(
       elevation: 0,
@@ -61,26 +76,26 @@ ThemeData buildAppTheme({required Brightness brightness}) {
         side: BorderSide(
           color: isDark
               ? Colors.white.withValues(alpha: 0.06)
-              : Colors.black.withValues(alpha: 0.04),
+              : AppColors.brandDeep.withValues(alpha: 0.07),
         ),
       ),
       margin: EdgeInsets.zero,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor:
-          isDark ? AppColors.pageDark : AppColors.pageLight,
+      backgroundColor: isDark ? AppColors.pageDark : AppColors.pageLight,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
       foregroundColor: scheme.onSurface,
-      systemOverlayStyle:
-          isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      systemOverlayStyle: isDark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       titleTextStyle: title(base.textTheme.titleLarge),
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 64,
       backgroundColor: cardColor,
-      indicatorColor: accent.withValues(alpha: 0.12),
+      indicatorColor: AppColors.brandSky.withValues(alpha: 0.16),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -148,7 +163,7 @@ ThemeData buildAppTheme({required Brightness brightness}) {
     dividerTheme: DividerThemeData(
       color: isDark
           ? AppColors.separatorDark.withValues(alpha: 0.6)
-          : AppColors.separatorLight.withValues(alpha: 0.14),
+          : AppColors.separatorLight.withValues(alpha: 0.12),
       space: 1,
       thickness: 0.6,
     ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/protocol_type.dart';
+import 'app_icons.dart';
 
 /// Honest, at-a-glance implementation status for each protocol entry.
 /// "传输已实现" only for the transports verified by real loopback tests;
@@ -17,8 +18,7 @@ class ProtocolReadiness extends StatelessWidget {
     ProtocolType.ssh: '已接入',
   };
 
-  static bool implemented(ProtocolType p) =>
-      p != ProtocolType.wireguard;
+  static bool implemented(ProtocolType p) => p != ProtocolType.wireguard;
 
   @override
   Widget build(BuildContext context) {
@@ -29,19 +29,30 @@ class ProtocolReadiness extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              Icon(Icons.checklist_rtl, size: 18, color: scheme.primary),
-              const SizedBox(width: 8),
-              Text('实现阶段（诚实标注）',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-            ]),
+            Row(
+              children: [
+                AppIcon(AppIconName.security, size: 19, color: scheme.primary),
+                const SizedBox(width: 8),
+                Text(
+                  '实现阶段（诚实标注）',
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final p in ProtocolType.values)
-                  _chip(context, p, implemented(p) ? const Color(0xFF4CAF50) : const Color(0xFFFFB300)),
+                  _chip(
+                    context,
+                    p,
+                    implemented(p)
+                        ? const Color(0xFF4CAF50)
+                        : const Color(0xFFFFB300),
+                  ),
               ],
             ),
           ],
@@ -58,7 +69,10 @@ class ProtocolReadiness extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
-      child: Text('${p.label} · ${status[p]}', style: TextStyle(fontSize: 11.5, color: color)),
+      child: Text(
+        '${p.label} · ${status[p]}',
+        style: TextStyle(fontSize: 11.5, color: color),
+      ),
     );
   }
 }

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import '../widgets/app_icons.dart';
 
 /// The six protocol entry points managed by the app.
 ///
@@ -7,26 +7,26 @@ import 'package:material_ui/material_ui.dart';
 /// the transports have been verified end-to-end on a real device yet, so all
 /// default to false and the UI must show 「未验证」 honestly.
 enum ProtocolType {
-  wireguard('WireGuard', '独立 WireGuard 内核', Icons.shield_moon_outlined, false),
+  wireguard('WireGuard', '独立 WireGuard 内核', AppIconName.wireguard, false),
   openvpn(
     'OpenVPN',
     'TCP 1194 · Fort-Funston 证书 + 账号',
-    Icons.vpn_lock_outlined,
+    AppIconName.openvpn,
     false,
   ),
-  ikev2('IPSec', 'IKEv2 · strongSwan · 用户名密码', Icons.lock_outline, false),
+  ikev2('IPSec', 'IKEv2 · strongSwan · 用户名密码', AppIconName.ipsec, false),
   tlsHttps(
     'TLS HTTPS',
     'TLS 443 · HTTP CONNECT 隧道',
-    Icons.http_outlined,
+    AppIconName.tlsHttps,
     false,
   ),
-  tlsSmtp('TLS SMTP', 'TLS 465 · 伪 SMTP 隧道', Icons.mail_outline, false),
-  ssh('SSH', 'sshj · direct-tcpip 端口转发', Icons.terminal_outlined, false);
+  tlsSmtp('TLS SMTP', 'TLS 465 · 伪 SMTP 隧道', AppIconName.tlsSmtp, false),
+  ssh('SSH', 'sshj · direct-tcpip 端口转发', AppIconName.ssh, false);
 
   final String label;
   final String subtitle;
-  final IconData icon;
+  final AppIconName icon;
   final bool verified;
 
   const ProtocolType(this.label, this.subtitle, this.icon, this.verified);

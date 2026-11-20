@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/design.dart';
 import '../../providers/session_providers.dart';
 
 class SplashView extends ConsumerWidget {
@@ -12,47 +13,17 @@ class SplashView extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     return Scaffold(
       body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              scheme.surface,
-              scheme.primary.withValues(alpha: 0.10),
-              scheme.surface,
-            ],
-          ),
-        ),
+        decoration: BoxDecoration(gradient: AppGradients.page(context)),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  gradient: LinearGradient(colors: [
-                    scheme.primary,
-                    Color.lerp(scheme.primary, Colors.black, 0.30)!,
-                  ]),
-                  boxShadow: [
-                    BoxShadow(
-                      color: scheme.primary.withValues(alpha: 0.28),
-                      blurRadius: 30,
-                      spreadRadius: 4,
-                    ),
-                  ],
-                ),
-                child: const Icon(Icons.waves_rounded, color: Colors.white, size: 38),
-              ),
+              const BrandMark(size: 76),
               const SizedBox(height: 18),
               Text(
                 'F1ow',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
-                    ),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w900, letterSpacing: 0.5),
               ),
               const SizedBox(height: 18),
               SizedBox(
@@ -66,7 +37,8 @@ class SplashView extends ConsumerWidget {
               const SizedBox(height: 10),
               Text(
                 session.status == SessionStatus.restoring ? '正在恢复会话…' : '正在启动…',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.outline),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.outline),
               ),
             ],
           ),
@@ -85,7 +57,8 @@ class BrandMark extends StatefulWidget {
   State<BrandMark> createState() => _BrandMarkState();
 }
 
-class _BrandMarkState extends State<BrandMark> with SingleTickerProviderStateMixin {
+class _BrandMarkState extends State<BrandMark>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2600),
@@ -99,7 +72,6 @@ class _BrandMarkState extends State<BrandMark> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
@@ -111,22 +83,32 @@ class _BrandMarkState extends State<BrandMark> with SingleTickerProviderStateMix
             height: widget.size,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(widget.size * 0.30),
-              gradient: LinearGradient(colors: [
-                scheme.primary,
-                Color.lerp(scheme.primary, Colors.black, 0.30)!,
-              ]),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFFFFFFF), Color(0xFFE9F4FF)],
+              ),
+              border: Border.all(
+                color: AppColors.brandDeep.withValues(alpha: 0.10),
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: scheme.primary.withValues(alpha: 0.18 + 0.16 * t),
-                  blurRadius: 20 + 10 * t,
-                  spreadRadius: 1,
+                  color: AppColors.brandSky.withValues(alpha: 0.16 + 0.10 * t),
+                  blurRadius: 24 + 12 * t,
+                  spreadRadius: 2,
                 ),
               ],
             ),
-            child: Icon(
-              Icons.waves_rounded,
-              color: Colors.white,
-              size: widget.size * 0.52,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: widget.size * 0.06,
+                vertical: widget.size * 0.22,
+              ),
+              child: Image.asset(
+                'assets/brand/f1ow_wordmark.png',
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+              ),
             ),
           ),
         );

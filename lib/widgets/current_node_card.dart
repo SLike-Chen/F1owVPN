@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_theme.dart';
 import '../models/node.dart';
 import '../models/protocol_type.dart';
+import 'app_icons.dart';
 import 'country_flag.dart';
 import 'delay_indicator.dart';
 
@@ -37,27 +38,39 @@ class CurrentNodeCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(n?.name ?? '未选择节点',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(
+                      n?.name ?? '未选择节点',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                     const SizedBox(height: 2),
-                    Text(n?.host ?? '点击选择节点',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      n?.host ?? '点击选择节点',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                     const SizedBox(height: 8),
-                    Row(children: [
-                      _chip(scheme, Icons.hub_outlined, protocol.label),
-                      const SizedBox(width: 8),
-                      _chip(scheme, Icons.circle, statusLabel),
-                    ]),
+                    Row(
+                      children: [
+                        _chip(scheme, AppIconName.protocol, protocol.label),
+                        const SizedBox(width: 8),
+                        _chip(scheme, AppIconName.status, statusLabel),
+                      ],
+                    ),
                   ],
                 ),
               ),
               if (n != null) DelayIndicator(node: n),
               const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, color: scheme.outline),
+              AppIcon(
+                AppIconName.chevronRight,
+                size: 16,
+                muted: true,
+                color: scheme.outline,
+              ),
             ],
           ),
         ),
@@ -66,25 +79,27 @@ class CurrentNodeCard extends StatelessWidget {
   }
 
   Widget _flagBadge(VpnNode? n) {
-    return CountryFlag(
-      code: n?.countryCode ?? '?',
-      size: 52,
-      radius: 16,
-    );
+    return CountryFlag(code: n?.countryCode ?? '?', size: 52, radius: 16);
   }
 
-  Widget _chip(ColorScheme scheme, IconData icon, String text) {
+  Widget _chip(ColorScheme scheme, AppIconName icon, String text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 12, color: scheme.onSurfaceVariant),
-        const SizedBox(width: 4),
-        Text(text, style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIcon(icon, size: 13, muted: true, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
     );
   }
 }

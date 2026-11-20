@@ -8,6 +8,7 @@ import '../views/dashboard/dashboard_view.dart';
 import '../views/nodes/nodes_view.dart';
 import '../views/settings/settings_view.dart';
 import '../widgets/app_card.dart';
+import '../widgets/app_icons.dart';
 import '../widgets/fade_indexed_stack.dart';
 
 /// Three destinations: home, nodes and settings. Configuration import and the
@@ -16,9 +17,9 @@ class RootScaffold extends ConsumerWidget {
   const RootScaffold({super.key});
 
   static const _items = <_NavItemData>[
-    _NavItemData('首页', Icons.house_outlined, Icons.house_rounded),
-    _NavItemData('节点', Icons.public_outlined, Icons.public_rounded),
-    _NavItemData('设置', Icons.settings_outlined, Icons.settings_rounded),
+    _NavItemData('首页', AppIconName.home),
+    _NavItemData('节点', AppIconName.nodesNav),
+    _NavItemData('设置', AppIconName.settings),
   ];
 
   @override
@@ -27,9 +28,13 @@ class RootScaffold extends ConsumerWidget {
     const pages = <Widget>[DashboardView(), NodesView(), SettingsView()];
     return Scaffold(
       extendBody: true,
-      body: SafeArea(
-        bottom: false,
-        child: FadeIndexedStack(index: index, children: pages),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: DecoratedBox(
+        decoration: BoxDecoration(gradient: AppGradients.page(context)),
+        child: SafeArea(
+          bottom: false,
+          child: FadeIndexedStack(index: index, children: pages),
+        ),
       ),
       bottomNavigationBar: _BottomBar(
         index: index,
@@ -44,11 +49,10 @@ class RootScaffold extends ConsumerWidget {
 }
 
 class _NavItemData {
-  const _NavItemData(this.label, this.icon, this.activeIcon);
+  const _NavItemData(this.label, this.icon);
 
   final String label;
-  final IconData icon;
-  final IconData activeIcon;
+  final AppIconName icon;
 }
 
 class _BottomBar extends StatelessWidget {
@@ -63,15 +67,11 @@ class _BottomBar extends StatelessWidget {
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-      child: Container(
+      child: SizedBox(
         height: 64,
-        decoration: BoxDecoration(
-          color: appCardColor(context).withValues(alpha: 0.96),
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: appCardBorder(context)),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(26),
+        child: AppGlassSurface(
+          radius: 28,
+          shadows: AppShadows.card(context),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final itemWidth = constraints.maxWidth / 3;
@@ -86,8 +86,15 @@ class _BottomBar extends StatelessWidget {
                     height: 48,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(16),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            AppColors.brandSky.withValues(alpha: 0.22),
+                            AppColors.brandDeep.withValues(alpha: 0.10),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(18),
                       ),
                     ),
                   ),
@@ -151,10 +158,13 @@ class _NavButton extends StatelessWidget {
                   scale: selected ? 1.06 : 1,
                   duration: AppMotion.normal,
                   curve: AppMotion.spring,
-                  child: Icon(
-                    selected ? item.activeIcon : item.icon,
-                    size: 22,
-                    color: foreground,
+                  child: AppIcon(
+                    item.icon,
+                    size: 24,
+                    selected: selected,
+                    muted: !selected,
+                    color: selected ? null : foreground,
+                    strokeWidth: 1.75,
                   ),
                 ),
                 const SizedBox(height: 2),

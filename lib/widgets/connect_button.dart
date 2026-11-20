@@ -11,6 +11,7 @@ import '../providers/app_providers.dart';
 import '../providers/credential_providers.dart';
 import '../views/onboarding/vpn_unlock_sheet.dart';
 import 'app_card.dart';
+import 'app_icons.dart';
 
 /// The primary action: a breathing gradient blob that morphs from a circle
 /// into a nine-lobed "cookie" once the tunnel is up.
@@ -45,6 +46,21 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     vsync: this,
     duration: const Duration(milliseconds: 760),
   );
+  late final AnimationController _statePop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+    value: 1,
+  );
+  late final AnimationController _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+    value: 1,
+  );
+  late final AnimationController _pressRing = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+    value: 1,
+  );
   bool _pressed = false;
 
   @override
@@ -64,6 +80,9 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     _spin.dispose();
     _morph.dispose();
     _burst.dispose();
+    _statePop.dispose();
+    _shake.dispose();
+    _pressRing.dispose();
     super.dispose();
   }
 
@@ -81,7 +100,11 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
       if (next.status == ConnectionStatus.connected) {
         _burst.forward(from: 0);
         HapticFeedback.mediumImpact();
+      } else if (next.status == ConnectionStatus.error) {
+        _shake.forward(from: 0);
+        HapticFeedback.heavyImpact();
       }
+      _statePop.forward(from: 0);
     });
 
     final connected = snapshot.status == ConnectionStatus.connected;
@@ -113,11 +136,11 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     };
 
     final icon = switch (snapshot.status) {
-      ConnectionStatus.connected => Icons.pause_rounded,
-      ConnectionStatus.error => Icons.refresh_rounded,
-      ConnectionStatus.unverified => Icons.key_rounded,
-      ConnectionStatus.disconnected => Icons.play_arrow_rounded,
-      _ => Icons.close_rounded,
+      ConnectionStatus.connected => AppIconName.pause,
+      ConnectionStatus.error => AppIconName.refresh,
+      ConnectionStatus.unverified => AppIconName.key,
+      ConnectionStatus.disconnected => AppIconName.play,
+      _ => AppIconName.stop,
     };
 
     final size = widget.size;
@@ -127,7 +150,10 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
       button: true,
       label: label,
       child: GestureDetector(
-        onTapDown: (_) => setState(() => _pressed = true),
+        onTapDown: (_) {
+          setState(() => _pressed = true);
+          _pressRing.forward(from: 0);
+        },
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         onTap: () {
@@ -143,133 +169,187 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
         },
         child: SizedBox.square(
           dimension: size,
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_breath, _spin, _morph, _burst]),
-            builder: (context, _) {
-              final breath = Curves.easeInOut.transform(_breath.value);
-              final active = busy || connected;
-              final energy = active ? 1.0 : 0.42;
-              final glow =
-                  (active ? 0.55 + 0.45 * breath : 0.0) +
-                  (_pressed ? 0.35 : 0.0);
-              final scale = 1 + 0.012 * breath * energy;
-              final burst = _burst.value;
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (glow > 0)
-                    Container(
-                      width: size * 0.92,
-                      height: size * 0.92,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: AppShadows.glow(color, glow),
-                      ),
-                    ),
-                  if (burst > 0 && burst < 1)
-                    IgnorePointer(
-                      child: Opacity(
-                        opacity: (1 - burst).clamp(0, 1),
-                        child: Container(
-                          width: core * (0.86 + 0.34 * burst),
-                          height: core * (0.86 + 0.34 * burst),
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: color),
+            duration: AppMotion.slow,
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedColor, _) {
+              final tone = animatedColor ?? color;
+              return AnimatedBuilder(
+                animation: Listenable.merge([
+                  _breath,
+                  _spin,
+                  _morph,
+                  _burst,
+                  _statePop,
+                  _shake,
+                  _pressRing,
+                ]),
+                builder: (context, _) {
+                  final breath = Curves.easeInOut.transform(_breath.value);
+                  final active = busy || connected;
+                  final energy = busy
+                      ? 1.18
+                      : connected
+                      ? 1.0
+                      : 0.38;
+                  final glow =
+                      (active ? 0.55 + 0.45 * breath : 0.0) +
+                      (_pressed ? 0.35 : 0.0);
+                  final pop = Curves.easeOutBack.transform(_statePop.value);
+                  final scale =
+                      (0.92 + 0.08 * pop) * (1 + 0.012 * breath * energy);
+                  final burst = _burst.value;
+                  final press = _pressRing.value;
+                  final shake = _shake.value < 1
+                      ? math.sin(_shake.value * math.pi * 5) *
+                            (1 - _shake.value) *
+                            5
+                      : 0.0;
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (glow > 0)
+                        Container(
+                          width: size * 0.92,
+                          height: size * 0.92,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: color.withValues(alpha: 0.56),
-                              width: 2.4,
+                            boxShadow: AppShadows.glow(tone, glow),
+                          ),
+                        ),
+                      if (press > 0 && press < 1)
+                        IgnorePointer(
+                          child: Opacity(
+                            opacity: (1 - press).clamp(0, 1) * 0.40,
+                            child: Container(
+                              width: core * (0.90 + 0.42 * press),
+                              height: core * (0.90 + 0.42 * press),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: tone.withValues(alpha: 0.65),
+                                  width: 1.6 + 2.4 * press,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (burst > 0 && burst < 1)
+                        IgnorePointer(
+                          child: Opacity(
+                            opacity: (1 - burst).clamp(0, 1),
+                            child: Container(
+                              width: core * (0.86 + 0.34 * burst),
+                              height: core * (0.86 + 0.34 * burst),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: tone.withValues(alpha: 0.56),
+                                  width: 2.4,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (busy)
+                        RotationTransition(
+                          turns: _spin,
+                          child: CustomPaint(
+                            size: Size.square(core + 14),
+                            painter: _TrackPainter(color: tone),
+                          ),
+                        ),
+                      AnimatedScale(
+                        scale: _pressed ? 0.90 : scale,
+                        duration: _pressed
+                            ? const Duration(milliseconds: 90)
+                            : AppMotion.normal,
+                        curve: _pressed ? AppMotion.exit : AppMotion.spring,
+                        child: Transform.translate(
+                          offset: Offset(shake, 0),
+                          child: SizedBox.square(
+                            dimension: core,
+                            child: CustomPaint(
+                              painter: _BlobPainter(
+                                morph: _morph.value,
+                                breath: breath,
+                                color: tone,
+                              ),
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    FadeScaleSwitcher(
+                                      child: AppIcon(
+                                        icon,
+                                        key: ValueKey('$icon'),
+                                        color: Colors.white,
+                                        muted: true,
+                                        size:
+                                            size *
+                                            (widget.compact ? 0.34 : 0.20),
+                                        strokeWidth: 2.0,
+                                      ),
+                                    ),
+                                    if (!widget.compact) ...[
+                                      SizedBox(height: size * 0.025),
+                                      FadeScaleSwitcher(
+                                        child: Text(
+                                          label,
+                                          key: ValueKey(label),
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: size * 0.085,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 1.4,
+                                            height: 1.1,
+                                          ),
+                                        ),
+                                      ),
+                                      if (connected || busy) ...[
+                                        SizedBox(height: size * 0.02),
+                                        Text(
+                                          connected
+                                              ? _formatDuration(
+                                                  snapshot.duration,
+                                                )
+                                              : '请稍候',
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.68,
+                                            ),
+                                            fontSize: size * 0.056,
+                                            fontWeight: FontWeight.w600,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                      if (unverified) ...[
+                                        SizedBox(height: size * 0.02),
+                                        Text(
+                                          '需要网页验证',
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.7,
+                                            ),
+                                            fontSize: size * 0.052,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  if (busy)
-                    RotationTransition(
-                      turns: _spin,
-                      child: CustomPaint(
-                        size: Size.square(core + 14),
-                        painter: _TrackPainter(color: color),
-                      ),
-                    ),
-                  AnimatedScale(
-                    scale: _pressed ? 0.90 : scale,
-                    duration: _pressed
-                        ? const Duration(milliseconds: 90)
-                        : AppMotion.normal,
-                    curve: _pressed ? AppMotion.exit : AppMotion.spring,
-                    child: SizedBox.square(
-                      dimension: core,
-                      child: CustomPaint(
-                        painter: _BlobPainter(
-                          morph: _morph.value,
-                          breath: breath,
-                          color: color,
-                        ),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              FadeScaleSwitcher(
-                                child: Icon(
-                                  icon,
-                                  key: ValueKey('$icon'),
-                                  color: Colors.white,
-                                  size: size * (widget.compact ? 0.36 : 0.20),
-                                ),
-                              ),
-                              if (!widget.compact) ...[
-                                SizedBox(height: size * 0.025),
-                                FadeScaleSwitcher(
-                                  child: Text(
-                                    label,
-                                    key: ValueKey(label),
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: size * 0.085,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 1.4,
-                                      height: 1.1,
-                                    ),
-                                  ),
-                                ),
-                                if (connected || busy) ...[
-                                  SizedBox(height: size * 0.02),
-                                  Text(
-                                    connected
-                                        ? _formatDuration(snapshot.duration)
-                                        : '请稍候',
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.68,
-                                      ),
-                                      fontSize: size * 0.056,
-                                      fontWeight: FontWeight.w600,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                                if (unverified) ...[
-                                  SizedBox(height: size * 0.02),
-                                  Text(
-                                    '需要网页验证',
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.7,
-                                      ),
-                                      fontSize: size * 0.052,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               );
             },
           ),

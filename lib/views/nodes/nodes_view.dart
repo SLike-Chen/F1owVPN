@@ -9,6 +9,7 @@ import '../../providers/app_providers.dart';
 import '../../providers/session_providers.dart';
 import '../../services/network_probe.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/app_icons.dart';
 import '../../widgets/country_flag.dart';
 import '../../widgets/delay_indicator.dart';
 
@@ -102,13 +103,13 @@ class _NodesViewState extends ConsumerState<NodesView> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.speed_rounded, size: 19),
+                        : const AppIcon(AppIconName.speed, size: 21),
                   ),
                   const SizedBox(width: 8),
                   _RoundIconButton(
                     tooltip: '刷新节点',
                     onPressed: _refresh,
-                    icon: const Icon(Icons.refresh_rounded, size: 19),
+                    icon: const AppIcon(AppIconName.refresh, size: 20),
                   ),
                 ],
               ),
@@ -145,7 +146,10 @@ class _NodesViewState extends ConsumerState<NodesView> {
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
                   hintText: '搜索节点',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                  prefixIcon: const Padding(
+                    padding: EdgeInsets.only(left: 4),
+                    child: AppIcon(AppIconName.search, size: 20, muted: true),
+                  ),
                   isDense: true,
                   suffixIcon: _query.isEmpty
                       ? null
@@ -155,7 +159,11 @@ class _NodesViewState extends ConsumerState<NodesView> {
                             _search.clear();
                             setState(() => _query = '');
                           },
-                          icon: const Icon(Icons.close_rounded, size: 18),
+                          icon: const AppIcon(
+                            AppIconName.close,
+                            size: 18,
+                            muted: true,
+                          ),
                         ),
                 ),
               ),
@@ -175,7 +183,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                   const Spacer(),
                   AppChip(
                     label: _sortByLatency ? '延迟优先' : '默认顺序',
-                    icon: Icons.swap_vert_rounded,
+                    icon: AppIconName.sort,
                     color: _sortByLatency ? scheme.primary : null,
                     onTap: () {
                       HapticFeedback.selectionClick();
@@ -478,11 +486,7 @@ class _NodeRow extends StatelessWidget {
               AnimatedOpacity(
                 opacity: selected ? 1 : 0,
                 duration: AppMotion.fast,
-                child: Icon(
-                  Icons.check_circle_rounded,
-                  size: 20,
-                  color: scheme.primary,
-                ),
+                child: AppIcon(AppIconName.checkCircle, size: 20),
               ),
             ],
           ),
@@ -516,10 +520,11 @@ class _StarButton extends StatelessWidget {
               scale: Tween<double>(begin: 0.7, end: 1).animate(animation),
               child: FadeTransition(opacity: animation, child: child),
             ),
-            child: Icon(
-              active ? Icons.star_rounded : Icons.star_border_rounded,
+            child: AppIcon(
+              active ? AppIconName.starFilled : AppIconName.star,
               key: ValueKey(active),
-              size: 21,
+              size: 20,
+              muted: true,
               color: active ? AppColors.favorite : scheme.outline,
             ),
           ),
@@ -544,10 +549,11 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              hasNodes ? Icons.search_off_rounded : Icons.cloud_off_rounded,
+            AppIcon(
+              hasNodes ? AppIconName.search : AppIconName.wifiOff,
               size: 46,
               color: scheme.outline,
+              muted: true,
             ),
             const SizedBox(height: 14),
             Text(
@@ -566,7 +572,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: onRefresh,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
+              icon: const AppIcon(AppIconName.refresh, size: 18),
               label: const Text('刷新'),
             ),
           ],
@@ -593,7 +599,12 @@ class _InlineError extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.wifi_off_rounded, size: 16, color: scheme.error),
+          AppIcon(
+            AppIconName.wifiOff,
+            size: 18,
+            color: scheme.error,
+            muted: true,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

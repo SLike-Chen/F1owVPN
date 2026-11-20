@@ -5,16 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/design.dart';
 import '../../models/log_entry.dart';
 import '../../providers/app_providers.dart';
+import '../../widgets/app_icons.dart';
 
 class LogsView extends ConsumerWidget {
   const LogsView({super.key});
 
   Color _levelColor(LogLevel l) => switch (l) {
-        LogLevel.debug => const Color(0xFF90A4AE),
-        LogLevel.info => AppColors.info,
-        LogLevel.warning => AppColors.warning,
-        LogLevel.error => AppColors.danger,
-      };
+    LogLevel.debug => const Color(0xFF90A4AE),
+    LogLevel.info => AppColors.info,
+    LogLevel.warning => AppColors.warning,
+    LogLevel.error => AppColors.danger,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,10 +32,10 @@ class LogsView extends ConsumerWidget {
               Text(
                 '日志',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.6,
-                    ),
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6,
+                ),
               ),
               const SizedBox(width: 8),
               Container(
@@ -56,22 +57,23 @@ class LogsView extends ConsumerWidget {
               const Spacer(),
               _LogAction(
                 tooltip: '复制',
-                icon: Icons.copy_all_outlined,
+                icon: AppIconName.copy,
                 onPressed: () {
                   final text = logs
-                      .map((e) =>
-                          '${e.timeText} [${e.levelTag}] ${e.source}: ${e.message}')
+                      .map(
+                        (e) =>
+                            '${e.timeText} [${e.levelTag}] ${e.source}: ${e.message}',
+                      )
                       .join('\n');
                   Clipboard.setData(ClipboardData(text: text));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('日志已复制')),
-                  );
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(const SnackBar(content: Text('日志已复制')));
                 },
               ),
               const SizedBox(width: 8),
               _LogAction(
                 tooltip: '清空',
-                icon: Icons.delete_sweep_outlined,
+                icon: AppIconName.trash,
                 onPressed: () => ref.read(logProvider.notifier).clear(),
               ),
             ],
@@ -83,8 +85,12 @@ class LogsView extends ConsumerWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.receipt_long_outlined,
-                          size: 42, color: scheme.outline),
+                      AppIcon(
+                        AppIconName.logs,
+                        size: 44,
+                        color: scheme.outline,
+                        muted: true,
+                      ),
                       const SizedBox(height: 10),
                       Text(
                         '暂无日志',
@@ -120,7 +126,7 @@ class LogsView extends ConsumerWidget {
                               fontSize: 10.5,
                               color: scheme.outline,
                               fontFeatures: const [
-                                FontFeature.tabularFigures()
+                                FontFeature.tabularFigures(),
                               ],
                             ),
                           ),
@@ -128,7 +134,9 @@ class LogsView extends ConsumerWidget {
                           Container(
                             margin: const EdgeInsets.only(top: 1),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1),
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
                               color: color.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(5),
@@ -147,8 +155,7 @@ class LogsView extends ConsumerWidget {
                           Expanded(
                             child: RichText(
                               text: TextSpan(
-                                style: DefaultTextStyle.of(context)
-                                    .style
+                                style: DefaultTextStyle.of(context).style
                                     .copyWith(
                                       fontSize: 12,
                                       height: 1.35,
@@ -186,7 +193,7 @@ class _LogAction extends StatelessWidget {
   });
 
   final String tooltip;
-  final IconData icon;
+  final AppIconName icon;
   final VoidCallback onPressed;
 
   @override
@@ -196,7 +203,7 @@ class _LogAction extends StatelessWidget {
       message: tooltip,
       child: IconButton(
         onPressed: onPressed,
-        icon: Icon(icon, size: 19),
+        icon: AppIcon(icon, size: 21),
         style: IconButton.styleFrom(
           backgroundColor: appToneColor(context),
           foregroundColor: scheme.onSurfaceVariant,
