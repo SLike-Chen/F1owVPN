@@ -203,88 +203,113 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   showChevron: true,
                   onTap: _pickProtocol,
                 ),
-                AppRow(
-                  title: '高级隧道参数',
-                  subtitle: 'TLS / SSH 旁路参数，通常无需修改',
-                  icon: Icons.tune_rounded,
-                  trailing: AnimatedRotation(
-                    turns: _showAdvanced ? 0.5 : 0,
-                    duration: AppMotion.normal,
-                    child: Icon(
-                      Icons.expand_more_rounded,
-                      color: scheme.outline,
+                Column(
+                  children: [
+                    AppRow(
+                      title: '高级隧道参数',
+                      subtitle: 'TLS / SSH 旁路参数，通常无需修改',
+                      icon: Icons.tune_rounded,
+                      trailing: AnimatedRotation(
+                        turns: _showAdvanced ? 0.5 : 0,
+                        duration: AppMotion.normal,
+                        child: Icon(
+                          Icons.expand_more_rounded,
+                          color: scheme.outline,
+                        ),
+                      ),
+                      onTap: () =>
+                          setState(() => _showAdvanced = !_showAdvanced),
                     ),
-                  ),
-                  onTap: () => setState(() => _showAdvanced = !_showAdvanced),
-                ),
-                AnimatedSize(
-                  duration: AppMotion.normal,
-                  curve: AppMotion.enter,
-                  alignment: Alignment.topCenter,
-                  child: _showAdvanced
-                      ? Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                          child: Column(
-                            children: [
-                              TextField(
-                                controller: _tlsHostCtrl,
-                                enabled: _loaded,
-                                decoration: const InputDecoration(
-                                  labelText: 'TLS 隧道主机',
-                                  hintText: '留空则使用所选节点',
-                                  prefixIcon: Icon(Icons.dns_outlined),
+                    AnimatedSize(
+                      duration: AppMotion.normal,
+                      curve: AppMotion.enter,
+                      alignment: Alignment.topCenter,
+                      child: _showAdvanced
+                          ? Column(
+                              children: [
+                                Divider(
+                                  height: 0.6,
+                                  thickness: 0.6,
+                                  indent: 16,
+                                  endIndent: 16,
+                                  color: appSeparatorColor(context),
                                 ),
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _tlsSniCtrl,
-                                enabled: _loaded,
-                                decoration: const InputDecoration(
-                                  labelText: 'TLS SNI',
-                                  hintText: 'www.domain.com',
-                                  prefixIcon: Icon(Icons.badge_outlined),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _sshPortCtrl,
-                                      enabled: _loaded,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                        labelText: 'SSH 端口',
-                                        hintText: '2222',
-                                      ),
-                                    ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    16,
+                                    16,
+                                    16,
                                   ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _sshTargetCtrl,
-                                      enabled: _loaded,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(
-                                        labelText: 'SSH 目标端口',
-                                        hintText: '1194',
+                                  child: Column(
+                                    children: [
+                                      TextField(
+                                        controller: _tlsHostCtrl,
+                                        enabled: _loaded,
+                                        decoration: const InputDecoration(
+                                          labelText: 'TLS 隧道主机',
+                                          hintText: '留空则使用所选节点',
+                                          prefixIcon: Icon(Icons.dns_outlined),
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(height: 10),
+                                      TextField(
+                                        controller: _tlsSniCtrl,
+                                        enabled: _loaded,
+                                        decoration: const InputDecoration(
+                                          labelText: 'TLS SNI',
+                                          hintText: 'www.domain.com',
+                                          prefixIcon: Icon(
+                                            Icons.badge_outlined,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: TextField(
+                                              controller: _sshPortCtrl,
+                                              enabled: _loaded,
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              decoration: const InputDecoration(
+                                                labelText: 'SSH 端口',
+                                                hintText: '2222',
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: TextField(
+                                              controller: _sshTargetCtrl,
+                                              enabled: _loaded,
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              decoration: const InputDecoration(
+                                                labelText: 'SSH 目标端口',
+                                                hintText: '1194',
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: FilledButton(
+                                          onPressed: _saveTunnel,
+                                          child: const Text('保存参数'),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: FilledButton(
-                                  onPressed: _saveTunnel,
-                                  child: const Text('保存参数'),
                                 ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : const SizedBox(width: double.infinity),
+                              ],
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+                  ],
                 ),
               ],
             ),

@@ -119,8 +119,8 @@ class _NodesViewState extends ConsumerState<NodesView> {
                 children: [
                   Text(
                     favoriteCount > 0
-                        ? '$favoriteCount 个收藏 · 长按国旗收藏地区'
-                        : '长按国旗收藏地区',
+                        ? '$favoriteCount 个收藏 · 长按节点测速'
+                        : '长按节点测速 · 长按国旗收藏地区',
                     style: TextStyle(
                       fontSize: 12,
                       color: scheme.onSurfaceVariant,
