@@ -20,12 +20,14 @@ class FlowServerParser {
       if (host.isEmpty || !seen.add(host.toLowerCase())) continue;
       final country = cols.length >= 3 ? cols[2].trim() : '';
       final code = deriveCountryCode(host);
-      nodes.add(VpnNode(
-        name: name.isEmpty ? host : name,
-        host: host,
-        country: country.isEmpty ? code : country,
-        countryCode: code,
-      ));
+      nodes.add(
+        VpnNode(
+          name: name.isEmpty ? host : name,
+          host: host,
+          country: country.isEmpty ? code : country,
+          countryCode: code,
+        ),
+      );
     }
     return nodes;
   }
@@ -34,6 +36,12 @@ class FlowServerParser {
   static String deriveCountryCode(String host) {
     final parts = host.split('.');
     if (parts.isEmpty) return '';
-    return (parts.length > 3 ? parts[1] : parts[0]).toUpperCase();
+    final derived = (parts.length > 3 ? parts[1] : parts[0]).toUpperCase();
+    // Host labels use the everyday "UK" tag, while the flag table and the
+    // country-name map are keyed by ISO-3166 "GB".
+    if (derived == 'UK' || RegExp(r'^UK\d{1,2}$').hasMatch(derived)) {
+      return 'GB';
+    }
+    return derived;
   }
 }

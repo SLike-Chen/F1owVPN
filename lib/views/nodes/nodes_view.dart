@@ -44,14 +44,16 @@ class _NodesViewState extends ConsumerState<NodesView> {
         favorites.contains('c:${n.country}');
 
     final query = _query.trim().toLowerCase();
-    final filtered = nodes.where((n) {
-      if (query.isEmpty) return true;
-      return localizedNodeName(n).toLowerCase().contains(query) ||
-          localizedCountry(n).toLowerCase().contains(query) ||
-          n.name.toLowerCase().contains(query) ||
-          n.country.toLowerCase().contains(query) ||
-          n.host.toLowerCase().contains(query);
-    }).toList(growable: false);
+    final filtered = nodes
+        .where((n) {
+          if (query.isEmpty) return true;
+          return localizedNodeName(n).toLowerCase().contains(query) ||
+              localizedCountry(n).toLowerCase().contains(query) ||
+              n.name.toLowerCase().contains(query) ||
+              n.country.toLowerCase().contains(query) ||
+              n.host.toLowerCase().contains(query);
+        })
+        .toList(growable: false);
 
     final pinned = filtered.where(isFavorite).toList();
     final others = filtered.where((n) => !isFavorite(n)).toList();
@@ -128,7 +130,10 @@ class _NodesViewState extends ConsumerState<NodesView> {
                   if (session.usingCache)
                     Text(
                       '离线缓存',
-                      style: TextStyle(fontSize: 11.5, color: AppColors.warning),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.warning,
+                      ),
                     ),
                 ],
               ),
@@ -195,6 +200,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                 child: filtered.isEmpty
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: 110),
                         children: [
                           SizedBox(
                             height: 320,
@@ -206,7 +212,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                         ],
                       )
                     : ListView(
-                        padding: const EdgeInsets.fromLTRB(18, 2, 18, 28),
+                        padding: const EdgeInsets.fromLTRB(18, 2, 18, 110),
                         children: [
                           if (pinned.isNotEmpty) ...[
                             AppGroup(
@@ -331,8 +337,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
   Future<void> _probeAll() async {
     setState(() => _probing = true);
     try {
-      final port =
-          latencyPortFor(ref.read(protocolProvider)) ?? 1194;
+      final port = latencyPortFor(ref.read(protocolProvider)) ?? 1194;
       await ref.read(nodesProvider.notifier).probeAll(port: port);
       if (!mounted) return;
       setState(() => _sortByLatency = true);
@@ -359,7 +364,9 @@ class _NodesViewState extends ConsumerState<NodesView> {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            ms == null ? '${localizedNodeName(n)}: 无响应' : '${localizedNodeName(n)}: $ms ms',
+            ms == null
+                ? '${localizedNodeName(n)}: 无响应'
+                : '${localizedNodeName(n)}: $ms ms',
           ),
           duration: const Duration(milliseconds: 1400),
         ),
@@ -467,10 +474,7 @@ class _NodeRow extends StatelessWidget {
               const SizedBox(width: 8),
               DelayIndicator(node: node),
               const SizedBox(width: 2),
-              _StarButton(
-                active: favorite,
-                onTap: onToggleFavorite,
-              ),
+              _StarButton(active: favorite, onTap: onToggleFavorite),
               AnimatedOpacity(
                 opacity: selected ? 1 : 0,
                 duration: AppMotion.fast,

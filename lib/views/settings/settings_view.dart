@@ -69,7 +69,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 112),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),

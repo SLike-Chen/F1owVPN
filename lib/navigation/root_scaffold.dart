@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,12 +24,9 @@ class RootScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final index = ref.watch(tabIndexProvider);
-    const pages = <Widget>[
-      DashboardView(),
-      NodesView(),
-      SettingsView(),
-    ];
+    const pages = <Widget>[DashboardView(), NodesView(), SettingsView()];
     return Scaffold(
+      extendBody: true,
       body: SafeArea(
         bottom: false,
         child: FadeIndexedStack(index: index, children: pages),
@@ -65,59 +60,53 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: Container(
-            height: 64,
-            decoration: BoxDecoration(
-              color: (dark ? AppColors.cardDark : AppColors.cardLight)
-                  .withValues(alpha: 0.82),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: appCardBorder(context)),
-              boxShadow: AppShadows.card(context),
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final itemWidth = constraints.maxWidth / 3;
-                return Stack(
-                  children: [
-                    AnimatedPositioned(
-                      duration: AppMotion.normal,
-                      curve: AppMotion.enter,
-                      left: itemWidth * index + itemWidth * 0.16,
-                      width: itemWidth * 0.68,
-                      top: 8,
-                      height: 48,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: scheme.primary.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
+      child: Container(
+        height: 64,
+        decoration: BoxDecoration(
+          color: appCardColor(context).withValues(alpha: 0.96),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: appCardBorder(context)),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(26),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final itemWidth = constraints.maxWidth / 3;
+              return Stack(
+                children: [
+                  AnimatedPositioned(
+                    duration: AppMotion.normal,
+                    curve: AppMotion.enter,
+                    left: itemWidth * index + itemWidth * 0.16,
+                    width: itemWidth * 0.68,
+                    top: 8,
+                    height: 48,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    Row(
-                      children: [
-                        for (var i = 0; i < RootScaffold._items.length; i++)
-                          Expanded(
-                            child: _NavButton(
-                              item: RootScaffold._items[i],
-                              selected: i == index,
-                              color: scheme.primary,
-                              onTap: () => onSelect(i),
-                            ),
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < RootScaffold._items.length; i++)
+                        Expanded(
+                          child: _NavButton(
+                            item: RootScaffold._items[i],
+                            selected: i == index,
+                            color: scheme.primary,
+                            onTap: () => onSelect(i),
                           ),
-                      ],
-                    ),
-                  ],
-                );
-              },
-            ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),

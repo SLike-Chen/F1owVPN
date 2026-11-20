@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:f1ow/services/flow_api.dart';
 import 'package:f1ow/services/flow_server_parser.dart';
 import 'package:f1ow/services/vpn_crypto.dart';
+import 'package:f1ow/widgets/country_flag.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-const _csv = 'Hong Kong,dc1.hk.01transport.com,Hong Kong,22.3,114.1\n'
+const _csv =
+    'Hong Kong,dc1.hk.01transport.com,Hong Kong,22.3,114.1\n'
     'Japan,jp.01transport.com,Japan,35.6,139.6\n'
     'Hong Kong duplicate,dc1.hk.01transport.com,Hong Kong,22.3,114.1\n';
 
@@ -45,6 +47,10 @@ void main() {
     expect(nodes.first.countryCode, 'HK');
     expect(nodes.last.country, 'Japan');
     expect(FlowServerParser.deriveCountryCode('dc1.hk.flow.host'), 'HK');
+    expect(FlowServerParser.deriveCountryCode('dc1.uk.flow.host'), 'GB');
+    expect(FlowServerParser.deriveCountryCode('uk2.flow.host'), 'GB');
+    expect(CountryFlag.emojiFor('UK'), CountryFlag.emojiFor('GB'));
+    expect(CountryFlag.emojiFor('UK'), isNotEmpty);
   });
 
   test('login falls back to getServers when login.php is empty', () async {
@@ -55,7 +61,10 @@ void main() {
       return http.Response(jsonEncode({'s': _csv}), 200);
     });
     final api = FlowApiClient(client: client);
-    final result = await api.login(email: 'user@example.com', password: 'pw123456');
+    final result = await api.login(
+      email: 'user@example.com',
+      password: 'pw123456',
+    );
     expect(result.credentialsVerified, isFalse);
     expect(result.nodes.length, 2);
   });

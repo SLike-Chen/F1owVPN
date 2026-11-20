@@ -80,11 +80,7 @@ class AppCard extends StatelessWidget {
       gradient: gradient,
       borderRadius: shape,
       border: Border.fromBorderSide(
-        border ??
-            BorderSide(
-              color: appCardBorder(context),
-              width: 1,
-            ),
+        border ?? BorderSide(color: appCardBorder(context), width: 1),
       ),
       boxShadow: shadows ?? AppShadows.card(context),
     );
@@ -99,9 +95,7 @@ class AppCard extends StatelessWidget {
               child: InkWell(
                 onTap: onTap,
                 borderRadius: shape,
-                splashColor: Theme.of(context)
-                    .colorScheme
-                    .primary
+                splashColor: Theme.of(context).colorScheme.primary
                     .withValues(alpha: 0.06),
                 highlightColor: Colors.transparent,
                 child: content,
@@ -114,7 +108,8 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// Title row for a card: tinted glyph, title, optional trailing content.
+/// Title row for a card. Glyphs stay as bare line icons so every section
+/// header (status, speed, node, protocol, activity) shares one visual rhythm.
 class AppCardHeader extends StatelessWidget {
   const AppCardHeader({
     super.key,
@@ -134,20 +129,12 @@ class AppCardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = tint ?? scheme.primary;
+    final color = tint ?? scheme.onSurfaceVariant;
     return Row(
       children: [
         if (icon != null) ...[
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 17, color: color),
-          ),
-          const SizedBox(width: 10),
+          Icon(icon, size: 17, color: color),
+          const SizedBox(width: 6),
         ],
         Expanded(
           child: Column(
@@ -158,19 +145,20 @@ class AppCardHeader extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.1,
-                    ),
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.1,
+                  color: scheme.onSurface,
+                ),
               ),
               if (subtitle != null)
                 Text(
                   subtitle!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
             ],
           ),
@@ -233,10 +221,7 @@ class AppChip extends StatelessWidget {
               letterSpacing: 0.1,
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 2),
-            trailing!,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 2), trailing!],
         ],
       ),
     );
@@ -274,10 +259,8 @@ class FadeScaleSwitcher extends StatelessWidget {
       duration: duration,
       switchInCurve: AppMotion.spring,
       switchOutCurve: AppMotion.exit,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: alignment,
-        children: [...previous, ?current],
-      ),
+      layoutBuilder: (current, previous) =>
+          Stack(alignment: alignment, children: [...previous, ?current]),
       transitionBuilder: (child, animation) => FadeTransition(
         opacity: animation,
         child: ScaleTransition(
@@ -428,7 +411,10 @@ class AppGroup extends StatelessWidget {
             boxShadow: AppShadows.card(context),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Padding(padding: padding, child: Column(children: rows)),
+          child: Padding(
+            padding: padding,
+            child: Column(children: rows),
+          ),
         ),
         if (footer != null)
           Padding(
@@ -524,17 +510,10 @@ class AppRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            trailing!,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           if (showChevron) ...[
             const SizedBox(width: 6),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: scheme.outline,
-            ),
+            Icon(Icons.chevron_right_rounded, size: 20, color: scheme.outline),
           ],
         ],
       ),

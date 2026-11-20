@@ -100,7 +100,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 118),
           children: [
             _Header(
               email: session.email,
@@ -119,13 +119,11 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               downloadBytesPerSec: snapshot.downloadBytesPerSec,
               totalUploadBytes: traffic.totalUploadBytes,
               totalDownloadBytes: traffic.totalDownloadBytes,
+              uploadHistory: traffic.upload,
+              downloadHistory: traffic.download,
             ),
             const SizedBox(height: 12),
-            _NodeCard(
-              node: node,
-              protocol: protocol,
-              onTap: () => ref.read(tabIndexProvider.notifier).set(1),
-            ),
+            _NodeCard(node: node, protocol: protocol),
             const SizedBox(height: 12),
             _ProtocolCard(
               selected: protocol,
@@ -907,12 +905,16 @@ class _SpeedSection extends StatelessWidget {
     required this.downloadBytesPerSec,
     required this.totalUploadBytes,
     required this.totalDownloadBytes,
+    required this.uploadHistory,
+    required this.downloadHistory,
   });
 
   final int uploadBytesPerSec;
   final int downloadBytesPerSec;
   final int totalUploadBytes;
   final int totalDownloadBytes;
+  final List<int> uploadHistory;
+  final List<int> downloadHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -921,11 +923,7 @@ class _SpeedSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppCardHeader(
-            icon: Icons.speed_rounded,
-            title: '网络速度',
-            tint: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          AppCardHeader(icon: Icons.speed_outlined, title: '网络速度'),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -936,6 +934,7 @@ class _SpeedSection extends StatelessWidget {
                   color: AppColors.info,
                   bytesPerSec: uploadBytesPerSec,
                   totalBytes: totalUploadBytes,
+                  history: uploadHistory,
                 ),
               ),
               const SizedBox(width: 10),
@@ -946,6 +945,7 @@ class _SpeedSection extends StatelessWidget {
                   color: AppColors.connected,
                   bytesPerSec: downloadBytesPerSec,
                   totalBytes: totalDownloadBytes,
+                  history: downloadHistory,
                 ),
               ),
             ],
@@ -963,6 +963,7 @@ class _SpeedTile extends StatelessWidget {
     required this.color,
     required this.bytesPerSec,
     required this.totalBytes,
+    required this.history,
   });
 
   final String label;
@@ -970,6 +971,7 @@ class _SpeedTile extends StatelessWidget {
   final Color color;
   final int bytesPerSec;
   final int totalBytes;
+  final List<int> history;
 
   @override
   Widget build(BuildContext context) {
@@ -1015,6 +1017,15 @@ class _SpeedTile extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              height: 34,
+              width: double.infinity,
+              child: SpeedSparkline(values: history, color: color),
+            ),
+          ),
         ],
       ),
     );
@@ -1025,22 +1036,16 @@ class _SpeedTile extends StatelessWidget {
 // Node
 // ---------------------------------------------------------------------------
 class _NodeCard extends StatelessWidget {
-  const _NodeCard({
-    required this.node,
-    required this.protocol,
-    required this.onTap,
-  });
+  const _NodeCard({required this.node, required this.protocol});
 
   final VpnNode? node;
   final ProtocolType protocol;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final n = node;
     return AppCard(
-      onTap: onTap,
       padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1060,13 +1065,6 @@ class _NodeCard extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: scheme.onSurface,
                 ),
-              ),
-              const Spacer(),
-              Text('切换', style: TextStyle(fontSize: 11, color: scheme.outline)),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 17,
-                color: scheme.outline,
               ),
             ],
           ),
@@ -1091,7 +1089,7 @@ class _NodeCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      n == null ? '点击选择节点' : protocol.label,
+                      n == null ? '请从节点页选择' : protocol.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1131,7 +1129,7 @@ class _RecentActivity extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppCardHeader(
-            icon: Icons.history_rounded,
+            icon: Icons.history_outlined,
             title: '最近活动',
             trailing: Text(
               '最近 3 次',

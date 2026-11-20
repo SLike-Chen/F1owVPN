@@ -13,7 +13,7 @@ abstract final class AppRadius {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.3';
+  static const String version = '0.4';
 }
 
 abstract final class AppSpace {
@@ -68,26 +68,18 @@ abstract final class AppShadows {
     final dark = Theme.of(context).brightness == Brightness.dark;
     if (dark) return const [];
     return const [
-      BoxShadow(
-        color: Color(0x0A000000),
-        blurRadius: 18,
-        offset: Offset(0, 6),
-      ),
-      BoxShadow(
-        color: Color(0x05000000),
-        blurRadius: 2,
-        offset: Offset(0, 1),
-      ),
+      BoxShadow(color: Color(0x0A000000), blurRadius: 18, offset: Offset(0, 6)),
+      BoxShadow(color: Color(0x05000000), blurRadius: 2, offset: Offset(0, 1)),
     ];
   }
 
   static List<BoxShadow> glow(Color color, double strength) => [
-        BoxShadow(
-          color: color.withValues(alpha: 0.16 * strength),
-          blurRadius: 34 * strength,
-          spreadRadius: 1 * strength,
-        ),
-      ];
+    BoxShadow(
+      color: color.withValues(alpha: 0.16 * strength),
+      blurRadius: 34 * strength,
+      spreadRadius: 1 * strength,
+    ),
+  ];
 }
 
 /// Card surface one step above the page in both light and dark mode.

@@ -15,8 +15,14 @@ class CountryFlag extends StatelessWidget {
   final double size;
   final double radius;
 
+  static const _codeAliases = <String, String>{'UK': 'GB', 'EL': 'GR'};
+
   static String emojiFor(String code) {
-    final normalized = code.trim().toUpperCase();
+    var normalized = code.trim().toUpperCase();
+    normalized = _codeAliases[normalized] ?? normalized;
+    if (normalized.startsWith('UK') && normalized.length <= 3) {
+      normalized = 'GB';
+    }
     if (!RegExp(r'^[A-Z]{2}$').hasMatch(normalized)) return '';
     return String.fromCharCodes(
       normalized.codeUnits.map((unit) => 0x1F1E6 + (unit - 0x41)),
