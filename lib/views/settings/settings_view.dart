@@ -541,11 +541,14 @@ class _ProtocolRow extends StatelessWidget {
 
   ({String label, Color color}) get _status => switch (protocol) {
         ProtocolType.openvpn ||
-        ProtocolType.ikev2 ||
         ProtocolType.tlsHttps ||
         ProtocolType.tlsSmtp ||
         ProtocolType.ssh =>
           (label: '可用', color: AppColors.connected),
+        // strongSwan is bundled and negotiates, but FlowVPN's responder
+        // authenticates with a certificate it never publishes.
+        ProtocolType.ikev2 =>
+          (label: '待服务端证书', color: AppColors.warning),
         _ => (label: '未接入', color: AppColors.danger),
       };
 

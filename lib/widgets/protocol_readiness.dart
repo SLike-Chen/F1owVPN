@@ -11,7 +11,7 @@ class ProtocolReadiness extends StatelessWidget {
   static const Map<ProtocolType, String> status = {
     ProtocolType.wireguard: '内核待接入',
     ProtocolType.openvpn: '已接入',
-    ProtocolType.ikev2: '已接入',
+    ProtocolType.ikev2: '待服务端证书',
     ProtocolType.tlsHttps: '已接入',
     ProtocolType.tlsSmtp: '已接入',
     ProtocolType.ssh: '已接入',
