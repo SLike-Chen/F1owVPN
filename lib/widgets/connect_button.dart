@@ -15,9 +15,13 @@ import 'app_card.dart';
 /// The primary action: a breathing gradient blob that morphs from a circle
 /// into a nine-lobed "cookie" once the tunnel is up.
 class ConnectButton extends ConsumerStatefulWidget {
-  const ConnectButton({super.key, this.size = 196});
+  const ConnectButton({super.key, this.size = 196, this.compact = false});
 
   final double size;
+
+  /// Tight layout used inside the dashboard hero card, where the running time
+  /// and organisation already have their own row.
+  final bool compact;
 
   @override
   ConsumerState<ConnectButton> createState() => _ConnectButtonState();
@@ -204,24 +208,27 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
                                   icon,
                                   key: ValueKey('$icon'),
                                   color: Colors.white,
-                                  size: size * 0.20,
+                                  size: size * (widget.compact ? 0.28 : 0.20),
                                 ),
                               ),
-                              SizedBox(height: size * 0.025),
+                              SizedBox(
+                                height: size * (widget.compact ? 0.01 : 0.025),
+                              ),
                               FadeScaleSwitcher(
                                 child: Text(
                                   label,
                                   key: ValueKey(label),
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: size * 0.085,
+                                    fontSize:
+                                        size * (widget.compact ? 0.105 : 0.085),
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 1.4,
                                     height: 1.1,
                                   ),
                                 ),
                               ),
-                              if (connected || busy) ...[
+                              if (!widget.compact && (connected || busy)) ...[
                                 SizedBox(height: size * 0.02),
                                 Text(
                                   connected
@@ -232,7 +239,7 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
                                     fontSize: size * 0.056,
                                     fontWeight: FontWeight.w600,
                                     fontFeatures: const [
-                                      FontFeature.tabularFigures()
+                                      FontFeature.tabularFigures(),
                                     ],
                                   ),
                                 ),
@@ -347,14 +354,15 @@ class _BlobPainter extends CustomPainter {
       sheenCenter,
       size.width * 0.34,
       Paint()
-        ..shader = RadialGradient(
-          colors: [
-            Colors.white.withValues(alpha: 0.12),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-        ).createShader(
-          Rect.fromCircle(center: sheenCenter, radius: size.width * 0.34),
-        ),
+        ..shader =
+            RadialGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0.12),
+                Colors.white.withValues(alpha: 0.0),
+              ],
+            ).createShader(
+              Rect.fromCircle(center: sheenCenter, radius: size.width * 0.34),
+            ),
     );
     canvas.restore();
 

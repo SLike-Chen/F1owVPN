@@ -2,14 +2,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:f1ow/navigation/root_scaffold.dart';
+import 'package:f1ow/providers/ip_providers.dart';
 import 'package:f1ow/widgets/protocol_readiness.dart';
 
 void main() {
-  testWidgets('root scaffold renders dashboard and switches tabs', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: MaterialApp(home: RootScaffold())));
+  testWidgets('root scaffold renders dashboard and switches tabs', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [ipProbeEnabledProvider.overrideWithValue(false)],
+        child: const MaterialApp(home: RootScaffold()),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 700));
 
-    expect(find.text('F1ow'), findsWidgets);
+    expect(find.text('仪表盘'), findsWidgets);
     expect(find.text('首页'), findsWidgets);
 
     // switch to 节点
@@ -26,12 +34,15 @@ void main() {
     expect(find.text('主题'), findsWidgets);
   });
 
-  testWidgets('protocol readiness shows implemented and pending engines', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ProtocolReadiness())));
+  testWidgets('protocol readiness shows implemented and pending engines', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: ProtocolReadiness())),
+    );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('实现阶段'), findsOneWidget);
     expect(find.textContaining('已接入'), findsWidgets);
     expect(find.textContaining('内核待接入'), findsWidgets);
   });
 }
-
