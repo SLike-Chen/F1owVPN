@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme/design.dart';
 import '../models/node.dart';
 
 class DelayIndicator extends StatelessWidget {
@@ -12,13 +13,13 @@ class DelayIndicator extends StatelessWidget {
     Color color;
     switch (node.bucket) {
       case DelayBucket.low:
-        color = const Color(0xFF4CAF50);
+        color = AppColors.connected;
         break;
       case DelayBucket.medium:
-        color = const Color(0xFFFFB300);
+        color = AppColors.warning;
         break;
       case DelayBucket.high:
-        color = const Color(0xFFE53935);
+        color = AppColors.danger;
         break;
       case DelayBucket.unknown:
         color = scheme.outline;

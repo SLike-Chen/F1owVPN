@@ -1,24 +1,26 @@
+import 'dart:ui';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/design.dart';
 import '../providers/app_providers.dart';
-import '../views/configs/configs_view.dart';
 import '../views/dashboard/dashboard_view.dart';
-import '../views/logs/logs_view.dart';
 import '../views/nodes/nodes_view.dart';
+import '../views/settings/settings_view.dart';
 import '../widgets/app_card.dart';
 import '../widgets/fade_indexed_stack.dart';
 
+/// Three destinations: home, nodes and settings. Configuration import and the
+/// live log now live inside settings as pushed pages.
 class RootScaffold extends ConsumerWidget {
   const RootScaffold({super.key});
 
   static const _items = <_NavItemData>[
-    _NavItemData('仪表盘', Icons.dashboard_outlined, Icons.dashboard_rounded),
+    _NavItemData('首页', Icons.house_outlined, Icons.house_rounded),
     _NavItemData('节点', Icons.public_outlined, Icons.public_rounded),
-    _NavItemData('配置', Icons.tune_outlined, Icons.tune_rounded),
-    _NavItemData('日志', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
+    _NavItemData('设置', Icons.settings_outlined, Icons.settings_rounded),
   ];
 
   @override
@@ -27,8 +29,7 @@ class RootScaffold extends ConsumerWidget {
     const pages = <Widget>[
       DashboardView(),
       NodesView(),
-      ConfigsView(),
-      LogsView(),
+      SettingsView(),
     ];
     return Scaffold(
       body: SafeArea(
@@ -64,30 +65,60 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return SafeArea(
       top: false,
-      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: Container(
-        height: 62,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
-          color: appCardColor(context),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: appCardBorder(context)),
-          boxShadow: AppShadows.card(context),
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < RootScaffold._items.length; i++)
-              Expanded(
-                child: _NavButton(
-                  item: RootScaffold._items[i],
-                  selected: i == index,
-                  color: scheme.primary,
-                  onTap: () => onSelect(i),
-                ),
-              ),
-          ],
+      minimum: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+          child: Container(
+            height: 64,
+            decoration: BoxDecoration(
+              color: (dark ? AppColors.cardDark : AppColors.cardLight)
+                  .withValues(alpha: 0.82),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: appCardBorder(context)),
+              boxShadow: AppShadows.card(context),
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final itemWidth = constraints.maxWidth / 3;
+                return Stack(
+                  children: [
+                    AnimatedPositioned(
+                      duration: AppMotion.normal,
+                      curve: AppMotion.enter,
+                      left: itemWidth * index + itemWidth * 0.16,
+                      width: itemWidth * 0.68,
+                      top: 8,
+                      height: 48,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        for (var i = 0; i < RootScaffold._items.length; i++)
+                          Expanded(
+                            child: _NavButton(
+                              item: RootScaffold._items[i],
+                              selected: i == index,
+                              color: scheme.primary,
+                              onTap: () => onSelect(i),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
@@ -111,53 +142,47 @@ class _NavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final foreground = selected ? color : scheme.onSurfaceVariant;
-    return PressableScale(
-      pressedScale: 0.94,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnimatedContainer(
-                duration: AppMotion.normal,
-                curve: AppMotion.enter,
-                width: selected ? 44 : 34,
-                height: 26,
-                decoration: BoxDecoration(
-                  color: selected
-                      ? color.withValues(alpha: 0.13)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                ),
-                child: AnimatedScale(
-                  scale: selected ? 1.04 : 1,
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: item.label,
+      child: PressableScale(
+        pressedScale: 0.94,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(16),
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedScale(
+                  scale: selected ? 1.06 : 1,
                   duration: AppMotion.normal,
                   curve: AppMotion.spring,
                   child: Icon(
                     selected ? item.activeIcon : item.icon,
-                    size: 19,
+                    size: 22,
                     color: foreground,
                   ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              AnimatedDefaultTextStyle(
-                duration: AppMotion.normal,
-                curve: AppMotion.enter,
-                style: TextStyle(
-                  fontSize: 9.5,
-                  height: 1.2,
-                  fontWeight:
-                      selected ? FontWeight.w700 : FontWeight.w500,
-                  color: foreground,
-                  letterSpacing: 0.1,
+                const SizedBox(height: 2),
+                AnimatedDefaultTextStyle(
+                  duration: AppMotion.normal,
+                  curve: AppMotion.enter,
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.2,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: foreground,
+                    letterSpacing: 0.1,
+                  ),
+                  child: Text(item.label),
                 ),
-                child: Text(item.label),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

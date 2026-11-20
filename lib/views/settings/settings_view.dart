@@ -1,13 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/design.dart';
 import '../../models/protocol_type.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/credential_providers.dart';
 import '../../providers/session_providers.dart';
 import '../../services/storage_service.dart';
+import '../../widgets/app_card.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
+import 'settings_pages.dart';
 
 class SettingsView extends ConsumerStatefulWidget {
   const SettingsView({super.key});
@@ -59,455 +61,283 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final mode = ref.watch(themeModeProvider);
-    final preset = ref.watch(themePresetIndexProvider);
-    final dynamicColor = ref.watch(dynamicColorEnabledProvider);
     final session = ref.watch(sessionProvider);
+    final configs = ref.watch(configsProvider);
+    final logs = ref.watch(logProvider);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('设置'),
-        leading: IconButton(
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
-            children: [
-              _section(context, '账号'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: scheme.primaryContainer,
-                            ),
-                            alignment: Alignment.center,
-                            child: RegExp('[A-Za-z]').hasMatch(
-                              session.email.isEmpty ? '' : session.email[0],
-                            )
-                                ? Text(
-                                    session.email.isEmpty
-                                        ? 'F'
-                                        : session.email[0].toUpperCase(),
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      color: scheme.onPrimaryContainer,
-                                    ),
-                                  )
-                                : Icon(
-                                    Icons.person_rounded,
-                                    color: scheme.onPrimaryContainer,
-                                  ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  session.email.isEmpty ? '未登录' : session.email,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                ),
-                                Text(
-                                  '凭据保存在本机安全存储',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        color: scheme.outline,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: '刷新节点',
-                            onPressed: () => ref
-                                .read(sessionProvider.notifier)
-                                .refreshNodes(),
-                            icon: const Icon(Icons.sync_rounded),
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 22),
-                      Builder(builder: (context) {
-                        final credential = ref.watch(vpnCredentialProvider);
-                        return Row(
-                          children: [
-                            Icon(
-                              credential.hasPassword
-                                  ? Icons.key_rounded
-                                  : Icons.key_off_rounded,
-                              size: 20,
-                              color: credential.hasPassword
-                                  ? scheme.primary
-                                  : scheme.outline,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '连接密码',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                  ),
-                                  Text(
-                                    credential.hasPassword
-                                        ? '已获取并保存在本机'
-                                        : '未获取，连接前需完成一次网页验证',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(color: scheme.outline),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => showVpnUnlockSheet(context),
-                              child: Text(
-                                credential.hasPassword ? '重新获取' : '去获取',
-                              ),
-                            ),
-                          ],
-                        );
-                      }),
-                      if (session.error != null) ...[
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            session.error!,
-                            style: TextStyle(color: scheme.error, fontSize: 12),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: _confirmLogout,
-                            icon: const Icon(Icons.logout_rounded, size: 18),
-                            label: const Text('退出登录'),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            '${ref.watch(nodesProvider).length} 个节点已缓存',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: scheme.outline,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
+              child: Text(
+                '设置',
+                style: TextStyle(
+                  fontSize: 30,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6,
+                  color: scheme.onSurface,
                 ),
               ),
-              _section(context, '主题外观'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
+            ),
+            AppGroup(
+              children: [
+                AppRow(
+                  title: session.email.isEmpty ? '未登录' : session.email,
+                  subtitle:
+                      '${ref.watch(nodesProvider).length} 个节点已缓存 · 凭据保存在本机',
+                  icon: Icons.person_rounded,
+                  iconColor: scheme.primary,
+                  showChevron: false,
+                  trailing: IconButton(
+                    tooltip: '刷新节点',
+                    onPressed: () =>
+                        ref.read(sessionProvider.notifier).refreshNodes(),
+                    icon: const Icon(Icons.sync_rounded, size: 19),
+                  ),
+                ),
+                AppRow(
+                  title: '连接密码',
+                  subtitle: ref.watch(vpnCredentialProvider).hasPassword
+                      ? '已获取并保存在本机'
+                      : '未获取，连接前需完成一次验证',
+                  icon: Icons.key_rounded,
+                  iconColor: ref.watch(vpnCredentialProvider).hasPassword
+                      ? AppColors.connected
+                      : scheme.onSurfaceVariant,
+                  trailing: TextButton(
+                    onPressed: () => showVpnUnlockSheet(context),
+                    child: Text(
+                      ref.watch(vpnCredentialProvider).hasPassword
+                          ? '重新获取'
+                          : '去获取',
+                    ),
+                  ),
+                ),
+                AppRow(
+                  title: '退出登录',
+                  icon: Icons.logout_rounded,
+                  destructive: true,
+                  onTap: _confirmLogout,
+                ),
+              ],
+            ),
+            if (session.error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  session.error!,
+                  style: TextStyle(fontSize: 11.5, color: scheme.error),
+                ),
+              ),
+            _section('通用'),
+            AppGroup(
+              children: [
+                AppRow(
+                  title: '配置',
+                  subtitle: '导入 .ovpn / .conf / .json，或手动填写',
+                  icon: Icons.folder_rounded,
+                  trailing: _CountBadge(count: configs.length),
+                  showChevron: true,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ConfigsPage()),
+                  ),
+                ),
+                AppRow(
+                  title: '日志',
+                  subtitle: '查看隧道运行记录',
+                  icon: Icons.receipt_long_rounded,
+                  trailing: _CountBadge(count: logs.length),
+                  showChevron: true,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LogsPage()),
+                  ),
+                ),
+              ],
+            ),
+            _section('外观'),
+            AppGroup(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('模式', style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 8),
-                      SegmentedButton<ThemeMode>(
-                        segments: const [
-                          ButtonSegment(
-                            value: ThemeMode.system,
-                            label: Text('跟随系统'),
-                            icon: Icon(Icons.brightness_auto_outlined),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.light,
-                            label: Text('浅色'),
-                            icon: Icon(Icons.light_mode_outlined),
-                          ),
-                          ButtonSegment(
-                            value: ThemeMode.dark,
-                            label: Text('深色'),
-                            icon: Icon(Icons.dark_mode_outlined),
-                          ),
-                        ],
-                        selected: {mode},
-                        onSelectionChanged: (s) =>
-                            ref.read(themeModeProvider.notifier).set(s.first),
+                      Text(
+                        '主题',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -0.2,
+                          color: scheme.onSurface,
+                        ),
                       ),
-                      const SizedBox(height: 14),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Material You 动态取色'),
-                        subtitle: const Text('使用系统壁纸颜色；开启时预设主题不生效'),
-                        value: dynamicColor,
-                        onChanged: (v) =>
-                            ref.read(dynamicColorEnabledProvider.notifier).set(v),
-                      ),
-                      const SizedBox(height: 8),
-                      Text('预设主题', style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 14,
-                        runSpacing: 14,
-                        children: [
-                          for (var i = 0; i < kThemePresets.length; i++)
-                            _presetChip(
-                              context,
-                              i,
-                              !dynamicColor && preset == i,
-                              kThemePresets[i],
-                            ),
-                        ],
+                      _ThemeSegmented(
+                        mode: mode,
+                        onChanged: (value) =>
+                            ref.read(themeModeProvider.notifier).set(value),
                       ),
-                      if (dynamicColor)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: Text(
-                            '点击任意预设主题会关闭动态取色并立即应用。',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: scheme.outline,
-                                ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
-              ),
-              _section(context, '连接偏好'),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.hub_outlined),
-                      title: const Text('默认协议'),
-                      subtitle: Text(ref.watch(protocolProvider).label),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: _pickProtocol,
+              ],
+            ),
+            _section('连接'),
+            AppGroup(
+              children: [
+                AppRow(
+                  title: '默认协议',
+                  icon: Icons.hub_rounded,
+                  trailing: Text(
+                    ref.watch(protocolProvider).label,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: scheme.onSurfaceVariant,
                     ),
-                    Divider(
-                      height: 1,
-                      indent: 56,
-                      color: scheme.outlineVariant.withValues(alpha: 0.3),
+                  ),
+                  showChevron: true,
+                  onTap: _pickProtocol,
+                ),
+                AppRow(
+                  title: '高级隧道参数',
+                  subtitle: 'TLS / SSH 旁路参数，通常无需修改',
+                  icon: Icons.tune_rounded,
+                  trailing: AnimatedRotation(
+                    turns: _showAdvanced ? 0.5 : 0,
+                    duration: AppMotion.normal,
+                    child: Icon(
+                      Icons.expand_more_rounded,
+                      color: scheme.outline,
                     ),
-                    ListTile(
-                      leading: const Icon(Icons.tune_rounded),
-                      title: const Text('高级隧道参数'),
-                      subtitle: const Text('TLS / SSH 旁路参数，通常无需修改'),
-                      trailing: AnimatedRotation(
-                        turns: _showAdvanced ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: const Icon(Icons.expand_more_rounded),
-                      ),
-                      onTap: () => setState(() => _showAdvanced = !_showAdvanced),
-                    ),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      alignment: Alignment.topCenter,
-                      child: _showAdvanced
-                          ? Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                              child: Column(
+                  ),
+                  onTap: () =>
+                      setState(() => _showAdvanced = !_showAdvanced),
+                ),
+                AnimatedSize(
+                  duration: AppMotion.normal,
+                  curve: AppMotion.enter,
+                  alignment: Alignment.topCenter,
+                  child: _showAdvanced
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                          child: Column(
+                            children: [
+                              TextField(
+                                controller: _tlsHostCtrl,
+                                enabled: _loaded,
+                                decoration: const InputDecoration(
+                                  labelText: 'TLS 隧道主机',
+                                  hintText: '留空则使用所选节点',
+                                  prefixIcon: Icon(Icons.dns_outlined),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _tlsSniCtrl,
+                                enabled: _loaded,
+                                decoration: const InputDecoration(
+                                  labelText: 'TLS SNI',
+                                  hintText: 'www.domain.com',
+                                  prefixIcon: Icon(Icons.badge_outlined),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
                                 children: [
-                                  TextField(
-                                    controller: _tlsHostCtrl,
-                                    enabled: _loaded,
-                                    decoration: const InputDecoration(
-                                      labelText: 'TLS 隧道主机',
-                                      hintText: '留空则使用所选节点',
-                                      prefixIcon: Icon(Icons.dns_outlined),
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _sshPortCtrl,
+                                      enabled: _loaded,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'SSH 端口',
+                                        hintText: '2222',
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: _tlsSniCtrl,
-                                    enabled: _loaded,
-                                    decoration: const InputDecoration(
-                                      labelText: 'TLS SNI',
-                                      hintText: 'www.domain.com',
-                                      prefixIcon: Icon(Icons.badge_outlined),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: TextField(
-                                          controller: _sshPortCtrl,
-                                          enabled: _loaded,
-                                          keyboardType: TextInputType.number,
-                                          decoration: const InputDecoration(
-                                            labelText: 'SSH 端口',
-                                            hintText: '2222',
-                                          ),
-                                        ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _sshTargetCtrl,
+                                      enabled: _loaded,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'SSH 目标端口',
+                                        hintText: '1194',
                                       ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: TextField(
-                                          controller: _sshTargetCtrl,
-                                          enabled: _loaded,
-                                          keyboardType: TextInputType.number,
-                                          decoration: const InputDecoration(
-                                            labelText: 'SSH 目标端口',
-                                            hintText: '1194',
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: FilledButton.tonalIcon(
-                                      onPressed: _saveTunnel,
-                                      icon: const Icon(Icons.save_outlined, size: 18),
-                                      label: const Text('保存参数'),
                                     ),
                                   ),
                                 ],
                               ),
-                            )
-                          : const SizedBox(width: double.infinity),
+                              const SizedBox(height: 12),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: FilledButton(
+                                  onPressed: _saveTunnel,
+                                  child: const Text('保存参数'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
+            _section('协议状态'),
+            AppGroup(
+              footer: '只有 OpenVPN 具备完整的隧道数据面；其余协议目前只完成传输层或仍待接入。',
+              children: [
+                for (final p in ProtocolType.values)
+                  _ProtocolRow(protocol: p),
+              ],
+            ),
+            _section('关于'),
+            AppGroup(
+              children: [
+                AppRow(
+                  title: 'F1ow',
+                  subtitle: 'v${AppInfo.version} · 独立 Android 客户端',
+                  icon: Icons.waves_rounded,
+                  trailing: Text(
+                    AppInfo.version,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: scheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
-              ),
-              _section(context, '协议状态'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var i = 0; i < ProtocolStatusNotes.all.length; i++) ...[
-                        _statusRow(context, ProtocolStatusNotes.all[i]),
-                        if (i != ProtocolStatusNotes.all.length - 1)
-                          const SizedBox(height: 10),
-                      ],
-                    ],
                   ),
                 ),
-              ),
-              _section(context, '关于'),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'F1ow · v0.1.0',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '独立 Android 客户端。协议实现参考 FlowVPN 2.31.208，'
-                        '不复制 FlClash 源码，也不使用 Mihomo / Clash 内核。',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '第三方组件：ics-openvpn / OpenVPN3、strongSwan、sshj、'
-                        'WireGuard Android Tunnel。完整声明见 THIRD_PARTY_NOTICES.md。',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
+                AppRow(
+                  title: '开源组件',
+                  subtitle: 'OpenVPN (ics-openvpn)、strongSwan、sshj、WireGuard',
+                  icon: Icons.article_rounded,
+                  showChevron: false,
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _section(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 8, left: 4),
+  Widget _section(String title) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
         child: Text(
           title,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.1,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       );
-
-  Widget _statusRow(BuildContext context, String text) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 2),
-          child: Icon(Icons.info_outline_rounded, size: 15),
-        ),
-        const SizedBox(width: 8),
-        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
-      ],
-    );
-  }
-
-  Widget _presetChip(BuildContext context, int index, bool selected, ThemePreset p) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () {
-        ref.read(dynamicColorEnabledProvider.notifier).set(false);
-        ref.read(themePresetIndexProvider.notifier).set(index);
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: p.seed,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: selected
-                    ? Theme.of(context).colorScheme.onSurface
-                    : Colors.transparent,
-                width: 2.5,
-              ),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: p.seed.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        spreadRadius: 2,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: selected ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
-          ),
-          const SizedBox(height: 5),
-          Text(p.name, style: const TextStyle(fontSize: 11)),
-        ],
-      ),
-    );
-  }
 
   Future<void> _pickProtocol() async {
     final current = ref.read(protocolProvider);
@@ -516,17 +346,32 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
         .toList(growable: false);
     final picked = await showModalBottomSheet<ProtocolType>(
       context: context,
-      showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+              child: Row(
+                children: [
+                  Text(
+                    '默认协议',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(ctx).colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
             for (final p in available)
               ListTile(
                 leading: Icon(p.icon),
                 title: Text(p.label),
                 subtitle: Text(p.subtitle),
-                trailing: p == current ? const Icon(Icons.check_circle_rounded) : null,
+                trailing:
+                    p == current ? const Icon(Icons.check_rounded) : null,
                 onTap: () => Navigator.pop(ctx, p),
               ),
             const SizedBox(height: 8),
@@ -539,10 +384,19 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
 
   Future<void> _saveTunnel() async {
     final storage = ref.read(storageServiceProvider);
-    await storage.savePref(StorageService.kTlsTunnelHost, _tlsHostCtrl.text.trim());
-    await storage.savePref(StorageService.kTlsTunnelSni, _tlsSniCtrl.text.trim());
+    await storage.savePref(
+      StorageService.kTlsTunnelHost,
+      _tlsHostCtrl.text.trim(),
+    );
+    await storage.savePref(
+      StorageService.kTlsTunnelSni,
+      _tlsSniCtrl.text.trim(),
+    );
     await storage.savePref(StorageService.kSshPort, _sshPortCtrl.text.trim());
-    await storage.savePref(StorageService.kSshTargetPort, _sshTargetCtrl.text.trim());
+    await storage.savePref(
+      StorageService.kSshTargetPort,
+      _sshTargetCtrl.text.trim(),
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('隧道参数已保存')),
@@ -556,24 +410,197 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
         title: const Text('退出登录？'),
         content: const Text('本机保存的账号凭据会被清除，节点缓存也会一并删除。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('退出')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('退出'),
+          ),
         ],
       ),
     );
     if (ok != true) return;
     await ref.read(sessionProvider.notifier).logout();
-    if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 }
 
-class ProtocolStatusNotes {
-  static const List<String> all = [
-    'OpenVPN：官方 TCP 1194 + Fort-Funston 证书 + 账号认证，原生内核接入中。',
-    'IPSec / IKEv2：官方 strongSwan EAP；系统 Profile 待真机验证。',
-    'TLS HTTPS / TLS SMTP：外层 TLS 隧道，用于绕过端口封锁，待接入 OpenVPN 数据面。',
-    'SSH：direct-tcpip 转发到 1194，待接入 TUN 数据面。',
-    'WireGuard：官方服务端不支持，本版本不提供入口。',
+class _CountBadge extends StatelessWidget {
+  const _CountBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Text(
+      '$count',
+      style: TextStyle(
+        fontSize: 13,
+        color: scheme.onSurfaceVariant,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
+}
+
+/// iOS segmented control: grey track, white thumb that slides between options.
+class _ThemeSegmented extends StatelessWidget {
+  const _ThemeSegmented({required this.mode, required this.onChanged});
+
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onChanged;
+
+  static const _options = <(ThemeMode, String)>[
+    (ThemeMode.system, '跟随系统'),
+    (ThemeMode.light, '浅色'),
+    (ThemeMode.dark, '深色'),
   ];
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final selectedIndex =
+        _options.indexWhere((option) => option.$1 == mode).clamp(0, 2);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final segmentWidth = (constraints.maxWidth - 6) / _options.length;
+        return Container(
+          height: 40,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: appToneColor(context),
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+          ),
+          child: Stack(
+            children: [
+              AnimatedPositioned(
+                duration: AppMotion.normal,
+                curve: AppMotion.enter,
+                left: segmentWidth * selectedIndex,
+                width: segmentWidth,
+                top: 0,
+                bottom: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: dark ? const Color(0xFF636366) : Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: dark
+                        ? null
+                        : const [
+                            BoxShadow(
+                              color: Color(0x14000000),
+                              blurRadius: 4,
+                              offset: Offset(0, 1),
+                            ),
+                          ],
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (final option in _options)
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onChanged(option.$1),
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: AppMotion.normal,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: option.$1 == mode
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: option.$1 == mode
+                                  ? scheme.onSurface
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            child: Text(option.$2),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ProtocolRow extends StatelessWidget {
+  const _ProtocolRow({required this.protocol});
+
+  final ProtocolType protocol;
+
+  ({String label, Color color}) get _status => switch (protocol) {
+        ProtocolType.openvpn => (label: '可用', color: AppColors.connected),
+        ProtocolType.tlsHttps ||
+        ProtocolType.tlsSmtp ||
+        ProtocolType.ssh =>
+          (label: '仅传输层', color: AppColors.warning),
+        _ => (label: '未接入', color: AppColors.danger),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final status = _status;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
+      child: Row(
+        children: [
+          Icon(protocol.icon, size: 19, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  protocol.label,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: -0.2,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  protocol.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: status.color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+            ),
+            child: Text(
+              status.label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: status.color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

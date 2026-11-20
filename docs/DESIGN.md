@@ -1,142 +1,118 @@
 ---
-version: alpha
+version: 0.2
 name: F1ow-mobile
-description: "A calm, tactile VPN client for Android. The dashboard is one continuous dark-or-light canvas of soft 24px cards, a single breathing connection blob, and two live traffic tiles whose figures never change width. Motion is short, springy and purposeful: press, morph, count, settle. Nothing bounces for decoration alone."
+description: "A quiet iOS-style VPN client for Android. Inset grouped surfaces, one system-blue accent, a single large connection action and two live traffic tiles. Motion is short and physical: press, morph, count, settle. No decorative colour themes."
 
 colors:
-  accent: "seeded from the user's Material You wallpaper"
-  connected: "#2FBF71"
-  warning: "#F5A524"
-  danger: "#EF5350"
-  upload: "#4C8DFF"
-  download: "#2FBF71"
-  dark-canvas: "#0B0D12"
-  dark-surface: "#14181F"
-  dark-field: "#1D232C"
-  light-canvas: "#F5F6FA"
-  light-surface: "#FFFFFF"
-  hairline-dark: "rgba(255,255,255,0.07)"
-  hairline-light: "rgba(0,0,0,0.08)"
+  accent: "#007AFF light / #0A84FF dark"
+  connected: "#34C759"
+  warning: "#FF9F0A"
+  danger: "#FF3B30"
+  canvas-light: "#F2F2F7"
+  canvas-dark: "#000000"
+  surface-light: "#FFFFFF"
+  surface-dark: "#1C1C1E"
+  field-light: "#EFEFF4"
+  field-dark: "#2C2C2E"
+  separator-light: "rgba(60,60,67,0.14)"
+  separator-dark: "rgba(84,84,88,0.60)"
 
 typography:
-  brand:
-    fontSize: 22
-    fontWeight: 900
-    letterSpacing: -0.4
-  status:
-    fontSize: 11.5
-    fontWeight: 700
-    letterSpacing: 0.2
-  node-title:
-    fontSize: 13
-    fontWeight: 700
-  figure:
-    fontSize: 26
-    fontWeight: 800
-    letterSpacing: -0.8
-    fontFeature: "tnum"
-  unit:
-    fontSize: 11
-    fontWeight: 600
-  caption:
-    fontSize: 10.5
-    fontWeight: 500
-  section-title:
-    fontSize: 15
-    fontWeight: 800
+  large-title: "30 / w700 / -0.6 tracking"
+  section-caption: "12.5 / w600 / muted"
+  row-title: "15.5 / w500 / -0.2 tracking"
+  row-subtitle: "12 / regular / muted"
+  figure: "26 / w800 / tabular"
+  caption: "11.5 / regular / muted"
 
 geometry:
-  card-radius: 24
-  block-radius: 18
-  chip-radius: 12
-  page-padding: 18
-  card-padding: 16
-  gap: 12
+  card-radius: 22
+  control-radius: 14
+  chip-radius: 10
+  page-gutter: 18
+  row-padding: "16 / 12"
   hero-button: 184
-  bottom-bar-height: 62
+  bottom-bar: "64 tall, 26 radius, blurred"
 
 motion:
-  fast: 150ms
-  normal: 260ms
-  slow: 420ms
-  figure: 620ms
-  enter-curve: easeOutCubic
-  spring-curve: easeOutBack
-  press-scale: 0.94-0.97
+  fast: 140ms
+  normal: 240ms
+  slow: 380ms
+  figure: 560ms
+  enter: easeOutCubic
+  spring: easeOutBack
+  press-scale: "0.94-0.97"
 
 components:
-  card:
-    background: dark-surface / light-surface
-    border: 1px hairline
-    shadow: "0 8 22 rgba(17,24,39,0.05)"
-    behavior: "tap → spring press to 0.97, release with easeOutBack"
-  status-pill:
-    shape: full pill
-    content: "pulsing dot + label, tinted 10% with the status colour"
-  connect-button:
-    idle: "circle"
-    connected: "nine-lobed cookie, morph 760ms"
-    busy: "three-arc rotating track"
-    glow: "status colour at 20-40% alpha, breathing 3.6s"
-  speed-tile:
-    layout: "label row, 26px figure, total, sparkline bleeding to the bottom edge"
-    figure: "always one decimal, tabular figures, 620ms count animation"
-    chart: "48 one-second samples, colour gradient fill, newest point dot"
-  node-tile:
-    layout: "flag 38, name + host, delay pill, chevron"
-    surface: "one tone above the card"
+  grouped-list:
+    background: surface
+    divider: "0.6px hairline, inset 16"
+    behaviour: "rows are 46-56 tall; chevron only when navigable"
   bottom-bar:
-    layout: "floating 62px bar, 22px radius, four equal items"
-    selection: "44x26 tinted pill behind the icon, label turns primary"
+    layout: "3 equal items: 首页 / 节点 / 设置"
+    surface: "82% card colour over a 22px backdrop blur"
+    selection: "tinted rounded pill slides between items"
+  segmented-control:
+    track: field colour, 10 radius
+    thumb: "white (dark: #636366), slides in 240ms"
+  connect-button:
+    idle: "blue circle"
+    connected: "nine-lobed cookie, 760ms morph"
+    busy: "three-arc rotating track"
+    glow: "only while busy or connected"
+  speed-tile:
+    layout: "label, fixed-width figure, total, sparkline to the bottom edge"
+    figure: "always one decimal, tabular figures, 560ms count"
+  node-row:
+    layout: "34 flag, Chinese name, latency pill, star"
+    actions: "tap selects, star pins, long-press flag favourites the region"
+    sorting: "latency ascending after a full probe; unmeasured rows sink"
 
 rules:
-  - "One accent per screen. Status colour only appears on the connection action and its pill."
-  - "Every number that ticks uses tabular figures and a fixed precision."
-  - "Cards are never nested more than one level deep."
-  - "Do not animate more than two properties on the same element."
-  - "Respect reduced-motion: state must remain legible without animation."
-  - "Chinese labels stay short; secondary text is 10.5-11.5px and muted."
+  - "One accent: system blue. Status colours appear only on status and traffic."
+  - "Light and dark only — no theme picker, no wallpaper colour extraction."
+  - "Numbers that tick use tabular figures and a fixed precision."
+  - "Cards never nest more than one level deep."
+  - "Never animate more than two properties on one element."
+  - "Chinese labels stay short; secondary text is muted and 11.5-12px."
 ---
 
 # F1ow Design System
 
-F1ow is a FlowVPN client. It should feel like a finished native app: one
-obvious action, honest live figures, and quiet surfaces that get out of the
-way. The reference point is FlClash 0.9.3's restraint — not its code.
+F1ow is a FlowVPN client. It should feel like a finished iOS app that happens
+to run on Android: large titles, inset grouped lists, hairline separators, a
+single blue accent and one obvious action.
 
-## Hierarchy
+## Information architecture
 
-1. Connection state and the connect action.
-2. Live upload / download figures.
-3. Current node and protocol.
-4. Account, settings, logs.
+1. 首页 — connection state, connect action, live upload/download, recent activity.
+2. 节点 — searchable flat node list; favourites pinned; latency sorting.
+3. 设置 — account, configuration import, logs, appearance, protocol status.
 
-## Dashboard
-
-- Header: 42px brand tile, wordmark, account line, one circular settings action.
-- Hero card: status pill and protocol chip on top, 184px morphing blob in the
-  middle, message line, then a node tile pinned to the bottom.
-- Speed row: two equal cards, 148px tall, 12px apart. The sparkline is part of
-  the card background, so the tile never grows when traffic arrives.
-- Footer: one muted trust line. No buttons.
+Configuration and logs are pushed pages from settings, not tab destinations.
 
 ## Surfaces
 
-Dark mode uses `#0B0D12` for the canvas and `#14181F` for cards. Light mode
-uses `#F5F6FA` and pure white. Borders carry the edge in dark mode; shadows
-carry it in light mode. Never use pure black or pure grey.
+Light: `#F2F2F7` canvas, white cards, almost no shadow.
+Dark: pure black canvas, `#1C1C1E` cards, no shadows — contrast carries depth.
+Hairline separators replace borders inside grouped lists.
+
+## Nodes
+
+The list is flat by node, not grouped by country. Rows show the flag, the
+Chinese node name, a latency pill and a star; hosts are never shown. Favourites
+live in their own pinned section. A full latency probe automatically switches
+the list to latency order; the sort chip can switch back.
 
 ## Motion
 
-Motion communicates state, not decoration:
-
-- Press: 150ms to 0.94-0.97, release on `easeOutBack` in 260ms.
-- Connect: circle morphs to a nine-lobed cookie in 760ms, burst ring 760ms.
-- Figures: 620ms count to the new value; never snap.
-- Lists: 260ms fade + 12px slide.
-- Status changes: 260ms fade + 0.88→1 scale.
+- Press: 140ms to 0.94-0.97, release on `easeOutBack`.
+- Connect: circle morphs to a nine-lobed cookie in 760ms; success ring.
+- Figures: 560ms count to the new value.
+- Tabs: 240ms cross-fade plus a 1.2% vertical settle.
+- Segmented control: thumb slides in 240ms with `easeOutCubic`.
 
 ## Copy
 
-Use short Chinese labels. Prefer "已连接 / 未连接 / 正在连接" over sentences.
+Short Chinese labels. Prefer "已连接 / 未连接 / 正在连接" over sentences.
 Explain only when the user must act: "需要网页验证", "未选择节点".

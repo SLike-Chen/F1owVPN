@@ -31,9 +31,9 @@ class ConfigsView extends ConsumerWidget {
                   Text(
                     '配置',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.3,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.6,
                         ),
                   ),
                   Text(

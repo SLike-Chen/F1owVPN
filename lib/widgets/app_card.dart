@@ -369,3 +369,184 @@ class _PulseDotState extends State<PulseDot>
     );
   }
 }
+
+/// iOS-style inset grouped container: one rounded surface, hairline dividers
+/// between rows, optional section caption above and footnote below.
+class AppGroup extends StatelessWidget {
+  const AppGroup({
+    super.key,
+    required this.children,
+    this.header,
+    this.footer,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final List<Widget> children;
+  final String? header;
+  final String? footer;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      rows.add(children[i]);
+      if (i != children.length - 1) {
+        rows.add(
+          Divider(
+            height: 0.6,
+            thickness: 0.6,
+            indent: 16,
+            endIndent: 16,
+            color: appSeparatorColor(context),
+          ),
+        );
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (header != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              header!,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.1,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        Container(
+          decoration: BoxDecoration(
+            color: appCardColor(context),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: appCardBorder(context)),
+            boxShadow: AppShadows.card(context),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(padding: padding, child: Column(children: rows)),
+        ),
+        if (footer != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              footer!,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A single tappable row inside [AppGroup].
+class AppRow extends StatelessWidget {
+  const AppRow({
+    super.key,
+    required this.title,
+    this.icon,
+    this.iconColor,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.showChevron = false,
+    this.destructive = false,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 14, 12),
+  });
+
+  final String title;
+  final IconData? icon;
+  final Color? iconColor;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool showChevron;
+  final bool destructive;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tint = destructive ? scheme.error : (iconColor ?? scheme.primary);
+    final content = Padding(
+      padding: padding,
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 17, color: tint),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: -0.2,
+                    color: destructive ? scheme.error : scheme.onSurface,
+                  ),
+                ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing!,
+          ],
+          if (showChevron) ...[
+            const SizedBox(width: 6),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: scheme.outline,
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return content;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        highlightColor: scheme.onSurface.withValues(alpha: 0.04),
+        child: content,
+      ),
+    );
+  }
+}

@@ -3,14 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/design.dart';
-import '../../core/theme/app_theme.dart';
 import '../../models/node.dart';
+import '../../models/node_localization.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/session_providers.dart';
 import '../../services/network_probe.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/country_flag.dart';
 import '../../widgets/delay_indicator.dart';
-import '../../widgets/app_card.dart';
 
 class NodesView extends ConsumerStatefulWidget {
   const NodesView({super.key});
@@ -21,9 +21,9 @@ class NodesView extends ConsumerStatefulWidget {
 
 class _NodesViewState extends ConsumerState<NodesView> {
   final _search = TextEditingController();
-  final Set<String> _collapsed = <String>{};
   String _query = '';
   bool _probing = false;
+  bool _sortByLatency = false;
 
   @override
   void dispose() {
@@ -36,58 +36,63 @@ class _NodesViewState extends ConsumerState<NodesView> {
     final nodes = ref.watch(nodesProvider);
     final selected = ref.watch(selectedNodeProvider);
     final session = ref.watch(sessionProvider);
+    final favorites = ref.watch(favoritesProvider);
     final scheme = Theme.of(context).colorScheme;
 
+    bool isFavorite(VpnNode n) =>
+        favorites.contains('n:${n.host}') ||
+        favorites.contains('c:${n.country}');
+
+    final query = _query.trim().toLowerCase();
     final filtered = nodes.where((n) {
-      final q = _query.trim().toLowerCase();
-      if (q.isEmpty) return true;
-      return n.name.toLowerCase().contains(q) ||
-          n.host.toLowerCase().contains(q) ||
-          n.country.toLowerCase().contains(q);
+      if (query.isEmpty) return true;
+      return localizedNodeName(n).toLowerCase().contains(query) ||
+          localizedCountry(n).toLowerCase().contains(query) ||
+          n.name.toLowerCase().contains(query) ||
+          n.country.toLowerCase().contains(query) ||
+          n.host.toLowerCase().contains(query);
     }).toList(growable: false);
 
-    final groups = <String, List<VpnNode>>{};
-    for (final n in filtered) {
-      groups.putIfAbsent(n.country, () => []).add(n);
+    final pinned = filtered.where(isFavorite).toList();
+    final others = filtered.where((n) => !isFavorite(n)).toList();
+    if (_sortByLatency) {
+      pinned.sort(_comparator);
+      others.sort(_comparator);
     }
-    final countryCount = {for (final n in nodes) n.country}.length;
+    final favoriteCount = nodes.where(isFavorite).length;
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 920),
+        constraints: const BoxConstraints(maxWidth: 760),
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+              padding: const EdgeInsets.fromLTRB(20, 10, 16, 0),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
                     '节点',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 22,
-                          letterSpacing: -0.3,
-                        ),
+                    style: TextStyle(
+                      fontSize: 30,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.6,
+                      color: scheme.onSurface,
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Text(
-                      '${nodes.length}',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: scheme.primary,
-                      ),
+                  Text(
+                    '${filtered.length}',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                   const Spacer(),
                   _RoundIconButton(
-                    tooltip: _probing ? '测速中' : '测速',
+                    tooltip: _probing ? '测速中' : '全部测速',
                     onPressed: _probing ? null : _probeAll,
                     icon: _probing
                         ? const SizedBox(
@@ -107,33 +112,34 @@ class _NodesViewState extends ConsumerState<NodesView> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(19, 5, 19, 2),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
               child: Row(
                 children: [
                   Text(
-                    '$countryCount 个地区 · ${nodes.length} 个节点',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                    favoriteCount > 0
+                        ? '$favoriteCount 个收藏 · 长按国旗收藏地区'
+                        : '长按国旗收藏地区',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   const Spacer(),
                   if (session.usingCache)
                     Text(
                       '离线缓存',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: const Color(0xFFF9A825),
-                          ),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.warning),
                     ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 11, 18, 8),
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
               child: TextField(
                 controller: _search,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
-                  hintText: '搜索节点 / 国家 / 主机',
+                  hintText: '搜索节点',
                   prefixIcon: const Icon(Icons.search_rounded, size: 19),
                   isDense: true,
                   suffixIcon: _query.isEmpty
@@ -149,12 +155,38 @@ class _NodesViewState extends ConsumerState<NodesView> {
                 ),
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 18, 6),
+              child: Row(
+                children: [
+                  Text(
+                    '节点列表',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const Spacer(),
+                  AppChip(
+                    label: _sortByLatency ? '延迟优先' : '默认顺序',
+                    icon: Icons.swap_vert_rounded,
+                    color: _sortByLatency ? scheme.primary : null,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _sortByLatency = !_sortByLatency);
+                    },
+                  ),
+                ],
+              ),
+            ),
             if (session.error != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
                 child: _InlineError(
                   message: session.error!,
-                  onRetry: () => ref.read(sessionProvider.notifier).refreshNodes(),
+                  onRetry: () =>
+                      ref.read(sessionProvider.notifier).refreshNodes(),
                 ),
               ),
             Expanded(
@@ -174,28 +206,42 @@ class _NodesViewState extends ConsumerState<NodesView> {
                         ],
                       )
                     : ListView(
-                        padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
+                        padding: const EdgeInsets.fromLTRB(18, 2, 18, 28),
                         children: [
-                          for (final entry in groups.entries)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _CountryCard(
-                                country: entry.key,
-                                nodes: entry.value,
-                                selected: selected,
-                                expanded: _query.trim().isNotEmpty ||
-                                    !_collapsed.contains(entry.key),
-                                onToggle: () {
-                                  setState(() {
-                                    if (!_collapsed.remove(entry.key)) {
-                                      _collapsed.add(entry.key);
-                                    }
-                                  });
-                                },
-                                onSelect: _select,
-                                onProbe: _probeOne,
-                              ),
+                          if (pinned.isNotEmpty) ...[
+                            AppGroup(
+                              header: '收藏',
+                              children: [
+                                for (final n in pinned)
+                                  _NodeRow(
+                                    node: n,
+                                    selected: n.host == selected?.host,
+                                    favorite: true,
+                                    onTap: () => _select(n),
+                                    onToggleFavorite: () => _toggleNodeFav(n),
+                                    onToggleCountry: () => _toggleCountryFav(n),
+                                    onProbe: () => _probeOne(n),
+                                  ),
+                              ],
                             ),
+                            const SizedBox(height: 18),
+                          ],
+                          AppGroup(
+                            header: pinned.isEmpty ? null : '其他节点',
+                            children: [
+                              for (final n in others)
+                                _NodeRow(
+                                  node: n,
+                                  selected: n.host == selected?.host,
+                                  favorite: false,
+                                  onTap: () => _select(n),
+                                  onToggleFavorite: () => _toggleNodeFav(n),
+                                  onToggleCountry: () => _toggleCountryFav(n),
+                                  onProbe: () => _probeOne(n),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
                         ],
                       ),
               ),
@@ -206,15 +252,61 @@ class _NodesViewState extends ConsumerState<NodesView> {
     );
   }
 
-  void _select(VpnNode n) {
+  /// Unmeasured nodes always sink to the bottom; ties keep server order.
+  int _comparator(VpnNode a, VpnNode b) {
+    if (!_sortByLatency) return 0;
+    final la = a.latencyMs ?? -1;
+    final lb = b.latencyMs ?? -1;
+    final aMissing = la < 0;
+    final bMissing = lb < 0;
+    if (aMissing != bMissing) return aMissing ? 1 : -1;
+    if (aMissing && bMissing) return 0;
+    return la.compareTo(lb);
+  }
+
+  void _select(VpnNode node) {
     HapticFeedback.selectionClick();
-    ref.read(selectedNodeProvider.notifier).select(n);
+    ref.read(selectedNodeProvider.notifier).select(node);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('已选择 ${n.name}'),
+          content: Text('已选择 ${localizedNodeName(node)}'),
           duration: const Duration(milliseconds: 1200),
+        ),
+      );
+  }
+
+  void _toggleNodeFav(VpnNode node) {
+    HapticFeedback.selectionClick();
+    final favorites = ref.read(favoritesProvider);
+    final now = favorites.contains('n:${node.host}');
+    ref.read(favoritesProvider.notifier).toggleNode(node.host);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(now ? '已取消收藏' : '已收藏 ${localizedNodeName(node)}'),
+          duration: const Duration(milliseconds: 1100),
+        ),
+      );
+  }
+
+  void _toggleCountryFav(VpnNode node) {
+    HapticFeedback.selectionClick();
+    final favorites = ref.read(favoritesProvider);
+    final now = favorites.contains('c:${node.country}');
+    ref.read(favoritesProvider.notifier).toggleCountry(node.country);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            now
+                ? '已取消收藏 ${localizedCountry(node)}'
+                : '已收藏 ${localizedCountry(node)} 的全部节点',
+          ),
+          duration: const Duration(milliseconds: 1300),
         ),
       );
   }
@@ -241,12 +333,13 @@ class _NodesViewState extends ConsumerState<NodesView> {
     try {
       await ref.read(nodesProvider.notifier).probeAll();
       if (!mounted) return;
+      setState(() => _sortByLatency = true);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('测速完成'),
-            duration: Duration(milliseconds: 1200),
+            content: Text('测速完成，已按延迟排序'),
+            duration: Duration(milliseconds: 1400),
           ),
         );
     } finally {
@@ -262,7 +355,9 @@ class _NodesViewState extends ConsumerState<NodesView> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(ms == null ? '${n.name}: 无响应' : '${n.name}: $ms ms'),
+          content: Text(
+            ms == null ? '${localizedNodeName(n)}: 无响应' : '${localizedNodeName(n)}: $ms ms',
+          ),
           duration: const Duration(milliseconds: 1400),
         ),
       );
@@ -308,241 +403,121 @@ class _RoundIconButton extends StatelessWidget {
   }
 }
 
-class _CountryCard extends StatelessWidget {
-  const _CountryCard({
-    required this.country,
-    required this.nodes,
+class _NodeRow extends StatelessWidget {
+  const _NodeRow({
+    required this.node,
     required this.selected,
-    required this.expanded,
-    required this.onToggle,
-    required this.onSelect,
+    required this.favorite,
+    required this.onTap,
+    required this.onToggleFavorite,
+    required this.onToggleCountry,
     required this.onProbe,
   });
 
-  final String country;
-  final List<VpnNode> nodes;
-  final VpnNode? selected;
-  final bool expanded;
-  final VoidCallback onToggle;
-  final ValueChanged<VpnNode> onSelect;
-  final ValueChanged<VpnNode> onProbe;
+  final VpnNode node;
+  final bool selected;
+  final bool favorite;
+  final VoidCallback onTap;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onToggleCountry;
+  final VoidCallback onProbe;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final first = nodes.first;
-    final hasSelected = nodes.any((n) => n.host == selected?.host);
-    final label = _countryLabel(nodes, country);
-
-    return AppCard(
-      padding: EdgeInsets.zero,
-      border: hasSelected
-          ? BorderSide(color: scheme.primary.withValues(alpha: 0.30))
-          : null,
-      child: Column(
-        children: [
-          InkWell(
-            onTap: onToggle,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-              child: Row(
-                children: [
-                  CountryFlag(code: first.countryCode, size: 40, radius: 13),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          label.isEmpty ? first.countryCode : label,
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          '${nodes.length} 个节点'
-                          '${hasSelected ? ' · 已选择' : ''}',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: hasSelected
-                                    ? scheme.primary
-                                    : scheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (hasSelected)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Icon(Icons.check_circle_rounded, size: 18, color: scheme.primary),
-                    ),
-                  AnimatedRotation(
-                    turns: expanded ? 0.5 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    child: Icon(Icons.expand_more_rounded, color: scheme.outline),
-                  ),
-                ],
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onProbe,
+        highlightColor: scheme.onSurface.withValues(alpha: 0.04),
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          color: selected
+              ? scheme.primary.withValues(alpha: 0.06)
+              : Colors.transparent,
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          child: Row(
+            children: [
+              GestureDetector(
+                onLongPress: onToggleCountry,
+                child: CountryFlag(
+                  code: node.countryCode,
+                  size: 34,
+                  radius: 10,
+                ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  localizedNodeName(node),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    letterSpacing: -0.2,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              DelayIndicator(node: node),
+              const SizedBox(width: 2),
+              _StarButton(
+                active: favorite,
+                onTap: onToggleFavorite,
+              ),
+              AnimatedOpacity(
+                opacity: selected ? 1 : 0,
+                duration: AppMotion.fast,
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: 20,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
           ),
-          AnimatedSize(
-            duration: AppMotion.normal,
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: expanded
-                ? Column(
-                    children: [
-                      Divider(
-                        height: 1,
-                        color: scheme.outlineVariant.withValues(alpha: 0.35),
-                      ),
-                      for (var i = 0; i < nodes.length; i++)
-                        _NodeRow(
-                          node: nodes[i],
-                          selected: nodes[i].host == selected?.host,
-                          showDivider: i != nodes.length - 1,
-                          onTap: () => onSelect(nodes[i]),
-                          onLongPress: () => onProbe(nodes[i]),
-                        ),
-                    ],
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Server rows carry the Chinese node name; the CSV's country column is
-/// English. Derive a Chinese heading from the names' common prefix instead of
-/// showing two languages on the same card.
-String _countryLabel(List<VpnNode> nodes, String fallback) {
-  if (nodes.isEmpty) return fallback;
-  var prefix = nodes.first.name.trim();
-  for (final node in nodes.skip(1)) {
-    final name = node.name.trim();
-    while (prefix.isNotEmpty && !name.startsWith(prefix)) {
-      prefix = prefix.substring(0, prefix.length - 1);
-    }
-    if (prefix.isEmpty) break;
-  }
-  prefix = prefix
-      .replaceAll(RegExp(r'[\s\d\-_#·]+$'), '')
-      .replaceAll(RegExp(r'^[\s\-_#·]+'), '')
-      .trim();
-  return prefix.length >= 2 ? prefix : fallback;
-}
+class _StarButton extends StatelessWidget {
+  const _StarButton({required this.active, required this.onTap});
 
-class _NodeRow extends StatelessWidget {
-  const _NodeRow({
-    required this.node,
-    required this.selected,
-    required this.showDivider,
-    required this.onTap,
-    required this.onLongPress,
-  });
-
-  final VpnNode node;
-  final bool selected;
-  final bool showDivider;
+  final bool active;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: AnimatedContainer(
+    return Semantics(
+      button: true,
+      label: active ? '取消收藏' : '收藏',
+      child: InkResponse(
+        onTap: onTap,
+        radius: 20,
+        child: SizedBox(
+          width: 34,
+          height: 34,
+          child: AnimatedSwitcher(
             duration: AppMotion.fast,
-            color: selected ? scheme.primary.withValues(alpha: 0.07) : Colors.transparent,
-            padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
-            child: Row(
-              children: [
-                AnimatedContainer(
-                  duration: AppMotion.fast,
-                  width: 3,
-                  height: 32,
-                  margin: const EdgeInsets.only(right: 10),
-                  decoration: BoxDecoration(
-                    color: selected ? scheme.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                AnimatedContainer(
-                  duration: AppMotion.fast,
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9),
-                    color: selected
-                        ? scheme.primaryContainer
-                        : scheme.surfaceContainerHighest.withValues(alpha: 0.65),
-                  ),
-                  child: Icon(
-                    Icons.dns_outlined,
-                    size: 16,
-                    color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        node.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                            ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        node.host,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.outline,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                DelayIndicator(node: node),
-                const SizedBox(width: 6),
-                AnimatedScale(
-                  scale: selected ? 1 : 0.8,
-                  duration: AppMotion.normal,
-                  curve: AppMotion.spring,
-                  child: Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 20,
-                    color: selected ? scheme.primary : scheme.outlineVariant,
-                  ),
-                ),
-              ],
+            transitionBuilder: (child, animation) => ScaleTransition(
+              scale: Tween<double>(begin: 0.7, end: 1).animate(animation),
+              child: FadeTransition(opacity: animation, child: child),
+            ),
+            child: Icon(
+              active ? Icons.star_rounded : Icons.star_border_rounded,
+              key: ValueKey(active),
+              size: 21,
+              color: active ? AppColors.favorite : scheme.outline,
             ),
           ),
         ),
-        if (showDivider)
-          Divider(
-            height: 1,
-            indent: 62,
-            color: scheme.outlineVariant.withValues(alpha: 0.22),
-          ),
-      ],
+      ),
     );
   }
 }
@@ -564,32 +539,29 @@ class _EmptyState extends StatelessWidget {
           children: [
             Icon(
               hasNodes ? Icons.search_off_rounded : Icons.cloud_off_rounded,
-              size: 54,
+              size: 46,
               color: scheme.outline,
             ),
             const SizedBox(height: 14),
             Text(
               hasNodes ? '没有匹配的节点' : '暂无节点',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
-              hasNodes ? '换个关键词试试' : '检查网络后重新拉取，或重新登录账号',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.outline,
-                  ),
+              hasNodes ? '换个关键词试试' : '检查网络后下拉刷新',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
-            if (!hasNodes) ...[
-              const SizedBox(height: 18),
-              FilledButton.tonalIcon(
-                onPressed: () => onRefresh(),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('重新获取节点'),
-              ),
-            ],
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('刷新'),
+            ),
           ],
         ),
       ),
@@ -607,21 +579,21 @@ class _InlineError extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: BoxDecoration(
-        color: scheme.errorContainer.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(kRadius - 8),
+        color: scheme.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.block),
       ),
       child: Row(
         children: [
-          Icon(Icons.error_outline_rounded, size: 17, color: scheme.onErrorContainer),
+          Icon(Icons.wifi_off_rounded, size: 16, color: scheme.error),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onErrorContainer,
-                  ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: scheme.error),
             ),
           ),
           TextButton(onPressed: onRetry, child: const Text('重试')),

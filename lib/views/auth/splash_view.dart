@@ -32,7 +32,10 @@ class SplashView extends ConsumerWidget {
                 height: 76,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
-                  gradient: LinearGradient(colors: [scheme.primary, scheme.tertiary]),
+                  gradient: LinearGradient(colors: [
+                    scheme.primary,
+                    Color.lerp(scheme.primary, Colors.black, 0.30)!,
+                  ]),
                   boxShadow: [
                     BoxShadow(
                       color: scheme.primary.withValues(alpha: 0.28),
@@ -108,7 +111,10 @@ class _BrandMarkState extends State<BrandMark> with SingleTickerProviderStateMix
             height: widget.size,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(widget.size * 0.30),
-              gradient: LinearGradient(colors: [scheme.primary, scheme.tertiary]),
+              gradient: LinearGradient(colors: [
+                scheme.primary,
+                Color.lerp(scheme.primary, Colors.black, 0.30)!,
+              ]),
               boxShadow: [
                 BoxShadow(
                   color: scheme.primary.withValues(alpha: 0.18 + 0.16 * t),

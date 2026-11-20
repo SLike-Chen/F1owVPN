@@ -55,7 +55,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                   colors: [
                     scheme.surface,
                     scheme.primary.withValues(alpha: 0.10),
-                    scheme.tertiary.withValues(alpha: 0.06),
+                    scheme.primary.withValues(alpha: 0.04),
                     scheme.surface,
                   ],
                 ),
@@ -70,7 +70,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
           Positioned(
             bottom: -140,
             left: -120,
-            child: _Glow(color: scheme.tertiary, size: 360),
+            child: _Glow(color: scheme.primary.withValues(alpha: 0.55), size: 360),
           ),
           SafeArea(
             child: Center(
@@ -226,7 +226,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         ),
                         const SizedBox(height: 18),
                         Text(
-                          'F1ow · v0.1',
+                          'F1ow · v0.2',
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                 color: scheme.outline,
                                 letterSpacing: 0.3,

@@ -1,12 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Shared visual tokens for F1ow. Keep new UI on these values instead of
-/// inventing one-off paddings, radii or durations.
+/// Shared visual tokens for F1ow.
+///
+/// The app follows iOS conventions: inset grouped surfaces, continuous
+/// rounded corners, hairline separators and restrained motion. Keep new UI on
+/// these values instead of inventing one-off paddings, radii or durations.
 abstract final class AppRadius {
-  static const double card = 24;
-  static const double block = 18;
-  static const double chip = 12;
+  static const double card = 22;
+  static const double block = 14;
+  static const double chip = 10;
   static const double pill = 999;
+}
+
+abstract final class AppInfo {
+  static const String version = '0.2';
 }
 
 abstract final class AppSpace {
@@ -19,10 +26,10 @@ abstract final class AppSpace {
 }
 
 abstract final class AppMotion {
-  static const Duration fast = Duration(milliseconds: 150);
-  static const Duration normal = Duration(milliseconds: 260);
-  static const Duration slow = Duration(milliseconds: 420);
-  static const Duration figure = Duration(milliseconds: 620);
+  static const Duration fast = Duration(milliseconds: 140);
+  static const Duration normal = Duration(milliseconds: 240);
+  static const Duration slow = Duration(milliseconds: 380);
+  static const Duration figure = Duration(milliseconds: 560);
 
   static const Curve enter = Curves.easeOutCubic;
   static const Curve spring = Curves.easeOutBack;
@@ -30,36 +37,45 @@ abstract final class AppMotion {
 }
 
 abstract final class AppColors {
-  static const Color connected = Color(0xFF2FBF71);
-  static const Color warning = Color(0xFFF5A524);
-  static const Color danger = Color(0xFFEF5350);
-  static const Color info = Color(0xFF4C8DFF);
+  /// iOS system blue.
+  static const Color accentLight = Color(0xFF007AFF);
+  static const Color accentDark = Color(0xFF0A84FF);
+
+  /// iOS system semantic colours.
+  static const Color connected = Color(0xFF34C759);
+  static const Color warning = Color(0xFFFF9F0A);
+  static const Color danger = Color(0xFFFF3B30);
+  static const Color info = Color(0xFF0A84FF);
+  static const Color favorite = Color(0xFFFF9F0A);
+
+  /// iOS grouped surfaces.
+  static const Color pageLight = Color(0xFFF2F2F7);
+  static const Color pageDark = Color(0xFF000000);
+  static const Color cardLight = Color(0xFFFFFFFF);
+  static const Color cardDark = Color(0xFF1C1C1E);
+  static const Color toneLight = Color(0xFFEFEFF4);
+  static const Color toneDark = Color(0xFF2C2C2E);
+  static const Color separatorLight = Color(0xFF3C3C43);
+  static const Color separatorDark = Color(0xFF545458);
 
   static Color tone(BuildContext context, double alpha) =>
       Theme.of(context).colorScheme.onSurface.withValues(alpha: alpha);
 }
 
 abstract final class AppShadows {
+  /// iOS cards barely lift off the page; dark mode relies on surface contrast.
   static List<BoxShadow> card(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    if (dark) {
-      return const [
-        BoxShadow(
-          color: Color(0x33000000),
-          blurRadius: 24,
-          offset: Offset(0, 10),
-        ),
-      ];
-    }
+    if (dark) return const [];
     return const [
       BoxShadow(
-        color: Color(0x0D111827),
-        blurRadius: 22,
-        offset: Offset(0, 8),
+        color: Color(0x0A000000),
+        blurRadius: 18,
+        offset: Offset(0, 6),
       ),
       BoxShadow(
-        color: Color(0x08000000),
-        blurRadius: 3,
+        color: Color(0x05000000),
+        blurRadius: 2,
         offset: Offset(0, 1),
       ),
     ];
@@ -67,36 +83,44 @@ abstract final class AppShadows {
 
   static List<BoxShadow> glow(Color color, double strength) => [
         BoxShadow(
-          color: color.withValues(alpha: 0.20 * strength),
-          blurRadius: 40 * strength,
-          spreadRadius: 2 * strength,
+          color: color.withValues(alpha: 0.16 * strength),
+          blurRadius: 34 * strength,
+          spreadRadius: 1 * strength,
         ),
       ];
 }
 
-/// Card surface that is one step above the page in both light and dark mode.
+/// Card surface one step above the page in both light and dark mode.
 Color appCardColor(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return scheme.brightness == Brightness.dark
-      ? const Color(0xFF14181F)
-      : scheme.surface;
+      ? AppColors.cardDark
+      : AppColors.cardLight;
 }
 
 Color appCardBorder(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return scheme.brightness == Brightness.dark
-      ? Colors.white.withValues(alpha: 0.07)
-      : scheme.outlineVariant.withValues(alpha: 0.42);
+      ? Colors.white.withValues(alpha: 0.06)
+      : Colors.black.withValues(alpha: 0.04);
 }
 
 Color appToneColor(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return scheme.brightness == Brightness.dark
-      ? Colors.white.withValues(alpha: 0.045)
-      : scheme.surfaceContainerHighest.withValues(alpha: 0.55);
+      ? AppColors.toneDark
+      : AppColors.toneLight;
 }
 
-/// Material You's dark palette hands out a pastel primary. White content on
+/// Hairline used inside grouped lists (not around cards).
+Color appSeparatorColor(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  return scheme.brightness == Brightness.dark
+      ? AppColors.separatorDark.withValues(alpha: 0.6)
+      : AppColors.separatorLight.withValues(alpha: 0.14);
+}
+
+/// Material You's dark palette can hand out a pastel primary. White content on
 /// that is unreadable, so filled brand surfaces deepen it while keeping hue.
 Color strongAccent(BuildContext context) {
   final primary = Theme.of(context).colorScheme.primary;

@@ -317,12 +317,12 @@ class _BlobPainter extends CustomPainter {
     canvas.translate(-size.width / 2, -size.height / 2);
 
     canvas.save();
-    canvas.translate(0, size.height * 0.018);
+    canvas.translate(0, size.height * 0.012);
     canvas.drawPath(
       path,
       Paint()
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8)
-        ..color = color.withValues(alpha: 0.20),
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10)
+        ..color = color.withValues(alpha: 0.13),
     );
     canvas.restore();
 
@@ -330,9 +330,9 @@ class _BlobPainter extends CustomPainter {
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        Color.lerp(color, Colors.white, 0.18)!,
+        Color.lerp(color, Colors.white, 0.10)!,
         color,
-        Color.lerp(color, Colors.black, 0.30)!,
+        Color.lerp(color, Colors.black, 0.18)!,
       ],
       stops: const [0, 0.46, 1],
     ).createShader(rect);
@@ -348,7 +348,7 @@ class _BlobPainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           colors: [
-            Colors.white.withValues(alpha: 0.22),
+            Colors.white.withValues(alpha: 0.12),
             Colors.white.withValues(alpha: 0.0),
           ],
         ).createShader(

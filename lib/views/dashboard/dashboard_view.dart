@@ -5,6 +5,7 @@ import '../../core/theme/design.dart';
 import '../../models/connection_state.dart';
 import '../../models/log_entry.dart';
 import '../../models/node.dart';
+import '../../models/node_localization.dart';
 import '../../models/protocol_type.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/credential_providers.dart';
@@ -16,7 +17,7 @@ import '../../widgets/country_flag.dart';
 import '../../widgets/delay_indicator.dart';
 import '../../widgets/speed_stat_card.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
-import '../settings/settings_view.dart';
+import '../settings/settings_pages.dart';
 
 class DashboardView extends ConsumerWidget {
   const DashboardView({super.key});
@@ -36,7 +37,11 @@ class DashboardView extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
           children: [
-            _Header(email: session.email, usingCache: session.usingCache),
+            _Header(
+              email: session.email,
+              usingCache: session.usingCache,
+              onSettings: () => ref.read(tabIndexProvider.notifier).set(2),
+            ),
             if (!credential.loading && !credential.hasPassword) ...[
               const SizedBox(height: 12),
               _UnlockBanner(onTap: () => showVpnUnlockSheet(context)),
@@ -124,7 +129,9 @@ class _RecentActivity extends ConsumerWidget {
         .take(3)
         .toList(growable: false);
     return AppCard(
-      onTap: () => ref.read(tabIndexProvider.notifier).set(3),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const LogsPage()),
+      ),
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -228,10 +235,15 @@ class _ActivityRow extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.email, required this.usingCache});
+  const _Header({
+    required this.email,
+    required this.usingCache,
+    required this.onSettings,
+  });
 
   final String email;
   final bool usingCache;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -283,7 +295,7 @@ class _Header extends StatelessWidget {
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                     ),
                     child: Text(
-                      '0.1',
+                      AppInfo.version,
                       style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w700,
@@ -310,9 +322,7 @@ class _Header extends StatelessWidget {
         _HeaderAction(
           icon: Icons.settings_outlined,
           tooltip: '设置',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const SettingsView()),
-          ),
+          onTap: onSettings,
         ),
       ],
     );
@@ -467,13 +477,13 @@ class _ConnectionHero extends ConsumerWidget {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          accent.withValues(alpha: 0.11),
+          accent.withValues(alpha: 0.05),
           appCardColor(context),
           appCardColor(context),
         ],
-        stops: const [0, 0.55, 1],
+        stops: const [0, 0.45, 1],
       ),
-      border: BorderSide(color: accent.withValues(alpha: 0.18)),
+      border: BorderSide(color: accent.withValues(alpha: 0.12)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(
@@ -622,26 +632,23 @@ class _NodeTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      n?.name ?? '未选择节点',
+                      n == null ? '未选择节点' : localizedNodeName(n),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: scheme.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 1),
-                    Text(
-                      n?.host ?? '点击选择节点',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: scheme.onSurfaceVariant,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                    if (n == null)
+                      Text(
+                        '点击选择节点',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

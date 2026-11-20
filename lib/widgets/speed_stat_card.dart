@@ -130,7 +130,7 @@ class SpeedStatCard extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    color.withValues(alpha: 0.07),
+                    color.withValues(alpha: 0.05),
                     color.withValues(alpha: 0.0),
                   ],
                 ),

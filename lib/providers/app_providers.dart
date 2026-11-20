@@ -49,28 +49,29 @@ class LogController extends Notifier<List<LogEntry>> {
 // ----------------------------------------------------------------------------
 // Theme / navigation
 // ----------------------------------------------------------------------------
+/// Overridden in `main()` with the mode read from storage before the first
+/// frame, so startup never flashes the wrong theme.
+final initialThemeModeProvider =
+    Provider<ThemeMode>((ref) => ThemeMode.system);
+
 final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);
 
 class ThemeModeController extends Notifier<ThemeMode> {
   @override
-  ThemeMode build() => ThemeMode.system;
-  void set(ThemeMode mode) => state = mode;
-}
+  ThemeMode build() => ref.read(initialThemeModeProvider);
 
-final themePresetIndexProvider = NotifierProvider<ThemePresetController, int>(ThemePresetController.new);
+  /// Light / dark / system — the only appearance choice in the app.
+  void set(ThemeMode mode, {bool persist = true}) {
+    state = mode;
+    if (persist) {
+      unawaited(
+        ref
+            .read(storageServiceProvider)
+            .savePref(StorageService.kThemeMode, mode.name),
+      );
+    }
+  }
 
-class ThemePresetController extends Notifier<int> {
-  @override
-  int build() => 0;
-  void set(int i) => state = i;
-}
-
-final dynamicColorEnabledProvider = NotifierProvider<DynamicColorController, bool>(DynamicColorController.new);
-
-class DynamicColorController extends Notifier<bool> {
-  @override
-  bool build() => true;
-  void set(bool v) => state = v;
 }
 
 final tabIndexProvider = NotifierProvider<TabIndexController, int>(TabIndexController.new);
@@ -79,6 +80,67 @@ class TabIndexController extends Notifier<int> {
   @override
   int build() => 0;
   void set(int i) => state = i;
+}
+
+// ----------------------------------------------------------------------------
+// Favourites — pinned to the top of the node list.
+//
+// Keys are namespaced so a node and a country can be stored side by side:
+//   n:<host>   a single node
+//   c:<country> every node in that country
+// ----------------------------------------------------------------------------
+final favoritesProvider =
+    NotifierProvider<FavoritesController, Set<String>>(FavoritesController.new);
+
+class FavoritesController extends Notifier<Set<String>> {
+  static const _nodePrefix = 'n:';
+  static const _countryPrefix = 'c:';
+
+  @override
+  Set<String> build() {
+    unawaited(_load());
+    return const <String>{};
+  }
+
+  Future<void> _load() async {
+    try {
+      final raw = await ref
+          .read(storageServiceProvider)
+          .readPref(StorageService.kFavorites);
+      if (raw == null || raw.trim().isEmpty) return;
+      state = raw
+          .split('\n')
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .toSet();
+    } catch (_) {}
+  }
+
+  bool isNodeFavorite(String host) => state.contains('$_nodePrefix$host');
+
+  bool isCountryFavorite(String country) =>
+      state.contains('$_countryPrefix$country');
+
+  Future<void> toggleNode(String host) async {
+    final key = '$_nodePrefix$host';
+    _toggle(key);
+  }
+
+  Future<void> toggleCountry(String country) async {
+    if (country.trim().isEmpty) return;
+    _toggle('$_countryPrefix$country');
+  }
+
+  void _toggle(String key) {
+    final next = {...state};
+    if (!next.remove(key)) next.add(key);
+    state = next;
+    unawaited(
+      ref
+          .read(storageServiceProvider)
+          .savePref(StorageService.kFavorites, next.join('\n')),
+    );
+  }
 }
 
 // ----------------------------------------------------------------------------

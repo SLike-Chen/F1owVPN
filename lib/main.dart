@@ -2,8 +2,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'providers/app_providers.dart';
+import 'services/storage_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: F1owApp()));
+  // Read the saved appearance before the first frame so a dark-mode user does
+  // not get a white flash while the app starts.
+  var initialMode = ThemeMode.system;
+  try {
+    final raw = await StorageService().readPref(StorageService.kThemeMode);
+    for (final mode in ThemeMode.values) {
+      if (mode.name == raw) initialMode = mode;
+    }
+  } catch (_) {}
+  runApp(
+    ProviderScope(
+      overrides: [initialThemeModeProvider.overrideWithValue(initialMode)],
+      child: const F1owApp(),
+    ),
+  );
 }
