@@ -6,13 +6,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/design.dart';
 import '../../models/connection_state.dart';
-import '../../models/log_entry.dart';
 import '../../models/node.dart';
 import '../../models/node_localization.dart';
 import '../../models/protocol_type.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/credential_providers.dart';
 import '../../providers/ip_providers.dart';
+import '../../providers/session_history_provider.dart';
 import '../../providers/session_providers.dart';
 import '../../providers/traffic_providers.dart';
 import '../../services/ip_geo.dart';
@@ -22,7 +22,6 @@ import '../../widgets/country_flag.dart';
 import '../../widgets/delay_indicator.dart';
 import '../../widgets/speed_stat_card.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
-import '../settings/settings_pages.dart';
 
 class DashboardView extends ConsumerStatefulWidget {
   const DashboardView({super.key});
@@ -37,23 +36,30 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // Idle dashboard reports where the phone itself sits on the internet,
-      // exactly like the reference design's "未运行" card.
+      // The idle card previews the selected node, so the user can inspect its
+      // address and network type before deciding whether to connect.
+      final host = ref.read(selectedNodeProvider)?.host;
       ref
           .read(exitProbeProvider.notifier)
-          .refresh(latencyHost: ref.read(selectedNodeProvider)?.host);
+          .refresh(host: host, latencyHost: host);
     });
   }
 
   void _syncProbe(ConnectionSnapshot next) {
     final probe = ref.read(exitProbeProvider.notifier);
-    final node = ref.read(selectedNodeProvider);
+    final node = next.status == ConnectionStatus.connected
+        ? (ref.read(activeNodeProvider) ?? ref.read(selectedNodeProvider))
+        : ref.read(selectedNodeProvider);
     switch (next.status) {
       case ConnectionStatus.connected:
-        unawaited(probe.refresh(host: node?.host, force: true));
+        unawaited(
+          probe.refresh(host: node?.host, latencyHost: node?.host, force: true),
+        );
       case ConnectionStatus.disconnected:
       case ConnectionStatus.error:
-        unawaited(probe.refresh(force: true, latencyHost: node?.host));
+        unawaited(
+          probe.refresh(host: node?.host, latencyHost: node?.host, force: true),
+        );
       case ConnectionStatus.connecting:
       case ConnectionStatus.disconnecting:
       case ConnectionStatus.reconnecting:
@@ -67,6 +73,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final snapshot = ref.watch(connectionProvider);
     final protocol = ref.watch(protocolProvider);
     final node = ref.watch(selectedNodeProvider);
+    final activeNode = ref.watch(activeNodeProvider);
     final session = ref.watch(sessionProvider);
     final credential = ref.watch(vpnCredentialProvider);
     final traffic = ref.watch(trafficHistoryProvider);
@@ -75,6 +82,19 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       if (previous?.status == next.status) return;
       _syncProbe(next);
     });
+    ref.listen<VpnNode?>(selectedNodeProvider, (previous, next) {
+      if (previous?.host == next?.host) return;
+      if (ref.read(connectionProvider).status == ConnectionStatus.connected) {
+        return;
+      }
+      unawaited(
+        ref
+            .read(exitProbeProvider.notifier)
+            .refresh(host: next?.host, latencyHost: next?.host, force: true),
+      );
+    });
+
+    final exitNode = snapshot.connected ? (activeNode ?? node) : node;
 
     return Center(
       child: ConstrainedBox(
@@ -92,7 +112,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               _UnlockBanner(onTap: () => showVpnUnlockSheet(context)),
             ],
             const SizedBox(height: 18),
-            _StatusHero(snapshot: snapshot, node: node, protocol: protocol),
+            _StatusHero(snapshot: snapshot, node: exitNode),
             const SizedBox(height: 12),
             _SpeedSection(
               uploadBytesPerSec: snapshot.uploadBytesPerSec,
@@ -105,6 +125,14 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               node: node,
               protocol: protocol,
               onTap: () => ref.read(tabIndexProvider.notifier).set(1),
+            ),
+            const SizedBox(height: 12),
+            _ProtocolCard(
+              selected: protocol,
+              onSelected: (next) {
+                if (next == protocol) return;
+                ref.read(protocolProvider.notifier).set(next);
+              },
             ),
             const SizedBox(height: 12),
             const _RecentActivity(),
@@ -241,6 +269,128 @@ class _CircleAction extends StatelessWidget {
   }
 }
 
+class _ProtocolCard extends StatelessWidget {
+  const _ProtocolCard({required this.selected, required this.onSelected});
+
+  final ProtocolType selected;
+  final ValueChanged<ProtocolType> onSelected;
+
+  static const _available = <ProtocolType>[
+    ProtocolType.ikev2,
+    ProtocolType.openvpn,
+    ProtocolType.tlsHttps,
+    ProtocolType.tlsSmtp,
+    ProtocolType.ssh,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.swap_horiz_rounded,
+                size: 17,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '协议',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  selected.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 10, color: scheme.outline),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final protocol in _available)
+                _ProtocolPill(
+                  protocol: protocol,
+                  selected: protocol == selected,
+                  onTap: () => onSelected(protocol),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProtocolPill extends StatelessWidget {
+  const _ProtocolPill({
+    required this.protocol,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ProtocolType protocol;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = selected ? scheme.primary : scheme.onSurfaceVariant;
+    return PressableScale(
+      pressedScale: 0.94,
+      child: Material(
+        color: selected
+            ? scheme.primary.withValues(alpha: 0.11)
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(11),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(protocol.icon, size: 14, color: foreground),
+                const SizedBox(width: 5),
+                Text(
+                  protocol.label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: foreground,
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.check_rounded, size: 13, color: foreground),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Hero: status + address + primary action
 // ---------------------------------------------------------------------------
@@ -293,15 +443,10 @@ _HeroLook _lookFor(BuildContext context, ConnectionStatus status) {
 }
 
 class _StatusHero extends ConsumerWidget {
-  const _StatusHero({
-    required this.snapshot,
-    required this.node,
-    required this.protocol,
-  });
+  const _StatusHero({required this.snapshot, required this.node});
 
   final ConnectionSnapshot snapshot;
   final VpnNode? node;
-  final ProtocolType protocol;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -317,7 +462,9 @@ class _StatusHero extends ConsumerWidget {
       ConnectionStatus.connected => AppColors.info,
       ConnectionStatus.error => AppColors.danger,
       ConnectionStatus.unverified => AppColors.warning,
-      _ => scheme.primary,
+      ConnectionStatus.connecting ||
+      ConnectionStatus.reconnecting => scheme.primary,
+      _ => scheme.onSurfaceVariant,
     };
 
     final countryCode = (endpoint?.countryCode.isNotEmpty ?? false)
@@ -330,192 +477,181 @@ class _StatusHero extends ConsumerWidget {
         ? '正在获取出口信息…'
         : _locationLine(endpoint);
 
-    return AppCard(
-      padding: EdgeInsets.zero,
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: dark
-            ? [
-                Color.lerp(appCardColor(context), tint, 0.10)!,
-                appCardColor(context),
-              ]
-            : [
-                appCardColor(context),
-                Color.lerp(appCardColor(context), tint, 0.06)!,
-              ],
-      ),
-      border: BorderSide(color: tint.withValues(alpha: dark ? 0.18 : 0.10)),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              child: TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: tint),
-                duration: AppMotion.slow,
-                builder: (context, color, _) => CustomPaint(
-                  painter: _CloudBackdropPainter(
-                    color: color ?? tint,
-                    dark: dark,
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: tint),
+      duration: AppMotion.slow,
+      curve: AppMotion.enter,
+      builder: (context, animatedTint, _) {
+        final tone = animatedTint ?? tint;
+        return AppCard(
+          padding: EdgeInsets.zero,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: dark
+                ? [
+                    Color.lerp(appCardColor(context), tone, 0.10)!,
+                    appCardColor(context),
+                  ]
+                : [
+                    appCardColor(context),
+                    Color.lerp(appCardColor(context), tone, 0.06)!,
+                  ],
+          ),
+          border: BorderSide(color: tone.withValues(alpha: dark ? 0.18 : 0.10)),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _CloudBackdropPainter(color: tone, dark: dark),
                   ),
                 ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.show_chart_rounded,
-                      size: 17,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '状态',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.1,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _StateChip(look: look),
-                    const Spacer(),
-                    AppChip(
-                      label: protocol.label,
-                      icon: protocol.icon,
-                      dense: true,
-                      onTap: () => _pickProtocol(context, ref, protocol),
-                      trailing: Icon(
-                        Icons.expand_more_rounded,
-                        size: 14,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _CountryBlob(code: countryCode, connected: connected),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => ref
-                            .read(exitProbeProvider.notifier)
-                            .refresh(
-                              host: connected ? node?.host : null,
-                              latencyHost: node?.host,
-                              force: true,
-                            ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              height: 30,
-                              child: AnimatedSwitcher(
-                                duration: AppMotion.normal,
-                                child: Align(
-                                  key: ValueKey(
-                                    '${endpoint?.ip}-${probe.failed}',
-                                  ),
-                                  alignment: Alignment.centerLeft,
-                                  child: failed
-                                      ? Text(
-                                          '检测失败',
-                                          style: TextStyle(
-                                            fontSize: 21,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: -0.3,
-                                            color: scheme.error,
-                                          ),
-                                        )
-                                      : FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          alignment: Alignment.centerLeft,
-                                          child: Text(
-                                            endpoint?.ip ?? '— — —',
-                                            maxLines: 1,
-                                            style: TextStyle(
-                                              fontSize: 21,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -0.4,
-                                              height: 1.1,
-                                              color: scheme.onSurface,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              failed ? '点击地址重试' : (subtitle ?? ' '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: failed
-                                    ? scheme.error.withValues(alpha: 0.85)
-                                    : scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                _InfoChip(
-                                  label: endpoint?.kind.labelZh ?? '未知',
-                                  emphasized:
-                                      endpoint?.kind ==
-                                      EndpointKind.residential,
-                                ),
-                                const SizedBox(width: 6),
-                                _QualityChip(quality: endpoint?.quality),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    ConnectButton(size: 94, compact: true),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Metric(
-                      label: '运行时长',
-                      value: connected
-                          ? _formatDuration(snapshot.duration)
-                          : (snapshot.busy ? '连接中…' : '—'),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.show_chart_rounded,
+                          size: 17,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '状态',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.1,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _StateChip(look: look),
+                      ],
                     ),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: _Metric(
-                        label: '组织',
-                        value: endpoint?.shortOrg ?? '—',
-                      ),
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        _CountryBlob(code: countryCode, connected: connected),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => ref
+                                .read(exitProbeProvider.notifier)
+                                .refresh(
+                                  host: node?.host,
+                                  latencyHost: node?.host,
+                                  force: true,
+                                ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  height: 30,
+                                  child: AnimatedSwitcher(
+                                    duration: AppMotion.normal,
+                                    child: Align(
+                                      key: ValueKey(
+                                        '${endpoint?.ip}-${probe.failed}',
+                                      ),
+                                      alignment: Alignment.centerLeft,
+                                      child: failed
+                                          ? Text(
+                                              '检测失败',
+                                              style: TextStyle(
+                                                fontSize: 21,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: -0.3,
+                                                color: scheme.error,
+                                              ),
+                                            )
+                                          : FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                endpoint?.ip ?? '— — —',
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  fontSize: 21,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: -0.4,
+                                                  height: 1.1,
+                                                  color: scheme.onSurface,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  failed ? '点击地址重试' : (subtitle ?? ' '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: failed
+                                        ? scheme.error.withValues(alpha: 0.85)
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    _InfoChip(
+                                      label: endpoint?.kind.labelZh ?? '未知',
+                                      emphasized:
+                                          endpoint?.kind ==
+                                          EndpointKind.residential,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    _QualityChip(quality: endpoint?.quality),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        ConnectButton(size: 94, compact: true),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _Metric(
+                          label: '运行时长',
+                          value: connected
+                              ? _formatDuration(snapshot.duration)
+                              : (snapshot.busy ? '连接中…' : '—'),
+                        ),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: _Metric(
+                            label: '组织',
+                            value: endpoint?.shortOrg ?? '—',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -984,15 +1120,12 @@ class _RecentActivity extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final logs = ref.watch(logProvider);
-    final recent = logs.reversed
-        .where((entry) => !_isManagementNoise(entry.message))
+    final records = ref
+        .watch(sessionHistoryProvider)
+        .records
         .take(3)
         .toList(growable: false);
     return AppCard(
-      onTap: () =>
-          Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const LogsPage())),
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1000,25 +1133,15 @@ class _RecentActivity extends ConsumerWidget {
           AppCardHeader(
             icon: Icons.history_rounded,
             title: '最近活动',
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '全部',
-                  style: TextStyle(fontSize: 10.5, color: scheme.outline),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: scheme.outline,
-                ),
-              ],
+            trailing: Text(
+              '最近 3 次',
+              style: TextStyle(fontSize: 10.5, color: scheme.outline),
             ),
           ),
           const SizedBox(height: 9),
-          if (recent.isEmpty)
+          if (records.isEmpty)
             Text(
-              '暂无活动。连接后会在这里显示隧道日志。',
+              '暂无连接记录。成功连接后，这里会显示节点、时长和流量。',
               style: TextStyle(
                 fontSize: 11,
                 color: scheme.outline,
@@ -1026,39 +1149,35 @@ class _RecentActivity extends ConsumerWidget {
               ),
             )
           else
-            for (var i = 0; i < recent.length; i++) ...[
-              if (i > 0) const SizedBox(height: 7),
-              _ActivityRow(entry: recent[i]),
+            for (var i = 0; i < records.length; i++) ...[
+              if (i > 0) const SizedBox(height: 9),
+              _ActivityRow(record: records[i]),
             ],
         ],
       ),
     );
   }
-
-  /// Raw management chatter belongs in the log tab, not on the dashboard.
-  static bool _isManagementNoise(String message) {
-    return message.startsWith('MANAGEMENT:') ||
-        message.startsWith('Debug state info') ||
-        message.startsWith('Protocol options:') ||
-        message.startsWith('Timers:');
-  }
 }
 
 class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({required this.entry});
+  const _ActivityRow({required this.record});
 
-  final LogEntry entry;
+  final ConnectionActivity record;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = switch (entry.level) {
-      LogLevel.debug => const Color(0xFF90A4AE),
-      LogLevel.info => AppColors.info,
-      LogLevel.warning => AppColors.warning,
-      LogLevel.error => AppColors.danger,
-    };
+    final color = record.failed
+        ? AppColors.danger
+        : record.active
+        ? AppColors.info
+        : AppColors.connected;
+    final status = record.failed
+        ? '连接失败'
+        : '${record.active ? '已连接' : '连接'} '
+              '${formatActivityDuration(record.duration)}';
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
           width: 6,
@@ -1067,12 +1186,13 @@ class _ActivityRow extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         SizedBox(
-          width: 58,
+          width: 40,
           child: Text(
-            entry.timeText,
+            '${record.startedAt.hour.toString().padLeft(2, '0')}:'
+            '${record.startedAt.minute.toString().padLeft(2, '0')}',
             style: TextStyle(
               fontFamily: 'monospace',
-              fontSize: 9.5,
+              fontSize: 10,
               color: scheme.outline,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
@@ -1080,15 +1200,39 @@ class _ActivityRow extends StatelessWidget {
         ),
         Expanded(
           child: Text(
-            '${entry.source} · ${entry.message}',
+            record.nodeName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11,
-              color: scheme.onSurfaceVariant,
-              height: 1.3,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+              height: 1.2,
             ),
           ),
+        ),
+        const SizedBox(width: 8),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              record.failed ? '—' : formatActivityBytes(record.totalBytes),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: record.failed ? scheme.outline : scheme.onSurface,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              status,
+              style: TextStyle(
+                fontSize: 9.5,
+                color: record.failed ? color : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -1172,61 +1316,4 @@ String _formatDuration(Duration d) {
   final m = (d.inMinutes % 60).toString().padLeft(2, '0');
   final s = (d.inSeconds % 60).toString().padLeft(2, '0');
   return '$h:$m:$s';
-}
-
-void _pickProtocol(BuildContext context, WidgetRef ref, ProtocolType current) {
-  final available = ProtocolType.values
-      .where((p) => p != ProtocolType.wireguard)
-      .toList(growable: false);
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (ctx) {
-      final scheme = Theme.of(ctx).colorScheme;
-      return SafeArea(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                child: Row(
-                  children: [
-                    Text(
-                      '选择协议',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '可随时切换',
-                      style: TextStyle(fontSize: 11, color: scheme.outline),
-                    ),
-                  ],
-                ),
-              ),
-              for (final p in available)
-                ListTile(
-                  leading: Icon(p.icon),
-                  title: Text(p.label),
-                  subtitle: Text(p.subtitle),
-                  trailing: p == current
-                      ? Icon(Icons.check_circle_rounded, color: scheme.primary)
-                      : null,
-                  onTap: () {
-                    ref.read(protocolProvider.notifier).set(p);
-                    Navigator.of(ctx).pop();
-                  },
-                ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      );
-    },
-  );
 }

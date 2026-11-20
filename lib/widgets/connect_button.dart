@@ -96,7 +96,7 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     }
 
     final color = switch (snapshot.status) {
-      ConnectionStatus.connected => AppColors.connected,
+      ConnectionStatus.connected => strongAccent(context),
       ConnectionStatus.error => AppColors.danger,
       ConnectionStatus.unverified => AppColors.warning,
       _ => strongAccent(context),
@@ -113,9 +113,11 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     };
 
     final icon = switch (snapshot.status) {
+      ConnectionStatus.connected => Icons.pause_rounded,
       ConnectionStatus.error => Icons.refresh_rounded,
       ConnectionStatus.unverified => Icons.key_rounded,
-      _ => Icons.power_settings_new_rounded,
+      ConnectionStatus.disconnected => Icons.play_arrow_rounded,
+      _ => Icons.close_rounded,
     };
 
     final size = widget.size;
@@ -147,7 +149,9 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
               final breath = Curves.easeInOut.transform(_breath.value);
               final active = busy || connected;
               final energy = active ? 1.0 : 0.42;
-              final glow = active ? 0.55 + 0.45 * breath : 0.0;
+              final glow =
+                  (active ? 0.55 + 0.45 * breath : 0.0) +
+                  (_pressed ? 0.35 : 0.0);
               final scale = 1 + 0.012 * breath * energy;
               final burst = _burst.value;
               return Stack(
@@ -188,8 +192,10 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
                       ),
                     ),
                   AnimatedScale(
-                    scale: _pressed ? 0.945 : scale,
-                    duration: _pressed ? AppMotion.fast : AppMotion.normal,
+                    scale: _pressed ? 0.90 : scale,
+                    duration: _pressed
+                        ? const Duration(milliseconds: 90)
+                        : AppMotion.normal,
                     curve: _pressed ? AppMotion.exit : AppMotion.spring,
                     child: SizedBox.square(
                       dimension: core,
@@ -208,51 +214,54 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
                                   icon,
                                   key: ValueKey('$icon'),
                                   color: Colors.white,
-                                  size: size * (widget.compact ? 0.28 : 0.20),
+                                  size: size * (widget.compact ? 0.36 : 0.20),
                                 ),
                               ),
-                              SizedBox(
-                                height: size * (widget.compact ? 0.01 : 0.025),
-                              ),
-                              FadeScaleSwitcher(
-                                child: Text(
-                                  label,
-                                  key: ValueKey(label),
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize:
-                                        size * (widget.compact ? 0.105 : 0.085),
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.4,
-                                    height: 1.1,
+                              if (!widget.compact) ...[
+                                SizedBox(height: size * 0.025),
+                                FadeScaleSwitcher(
+                                  child: Text(
+                                    label,
+                                    key: ValueKey(label),
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: size * 0.085,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.4,
+                                      height: 1.1,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              if (!widget.compact && (connected || busy)) ...[
-                                SizedBox(height: size * 0.02),
-                                Text(
-                                  connected
-                                      ? _formatDuration(snapshot.duration)
-                                      : '请稍候',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.68),
-                                    fontSize: size * 0.056,
-                                    fontWeight: FontWeight.w600,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                if (connected || busy) ...[
+                                  SizedBox(height: size * 0.02),
+                                  Text(
+                                    connected
+                                        ? _formatDuration(snapshot.duration)
+                                        : '请稍候',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.68,
+                                      ),
+                                      fontSize: size * 0.056,
+                                      fontWeight: FontWeight.w600,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              ],
-                              if (unverified) ...[
-                                SizedBox(height: size * 0.02),
-                                Text(
-                                  '需要网页验证',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.7),
-                                    fontSize: size * 0.052,
+                                ],
+                                if (unverified) ...[
+                                  SizedBox(height: size * 0.02),
+                                  Text(
+                                    '需要网页验证',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.7,
+                                      ),
+                                      fontSize: size * 0.052,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
                             ],
                           ),

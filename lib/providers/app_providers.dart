@@ -20,12 +20,16 @@ import '../services/flow_api.dart';
 import '../services/ikev2_profile_parser.dart';
 import 'traffic_providers.dart';
 
-final storageServiceProvider = Provider<StorageService>((ref) => StorageService());
+final storageServiceProvider = Provider<StorageService>(
+  (ref) => StorageService(),
+);
 
 // ----------------------------------------------------------------------------
 // Logs
 // ----------------------------------------------------------------------------
-final logProvider = NotifierProvider<LogController, List<LogEntry>>(LogController.new);
+final logProvider = NotifierProvider<LogController, List<LogEntry>>(
+  LogController.new,
+);
 
 class LogController extends Notifier<List<LogEntry>> {
   @override
@@ -53,10 +57,11 @@ class LogController extends Notifier<List<LogEntry>> {
 // ----------------------------------------------------------------------------
 /// Overridden in `main()` with the mode read from storage before the first
 /// frame, so startup never flashes the wrong theme.
-final initialThemeModeProvider =
-    Provider<ThemeMode>((ref) => ThemeMode.system);
+final initialThemeModeProvider = Provider<ThemeMode>((ref) => ThemeMode.system);
 
-final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(ThemeModeController.new);
+final themeModeProvider = NotifierProvider<ThemeModeController, ThemeMode>(
+  ThemeModeController.new,
+);
 
 class ThemeModeController extends Notifier<ThemeMode> {
   @override
@@ -73,10 +78,11 @@ class ThemeModeController extends Notifier<ThemeMode> {
       );
     }
   }
-
 }
 
-final tabIndexProvider = NotifierProvider<TabIndexController, int>(TabIndexController.new);
+final tabIndexProvider = NotifierProvider<TabIndexController, int>(
+  TabIndexController.new,
+);
 
 class TabIndexController extends Notifier<int> {
   @override
@@ -91,8 +97,9 @@ class TabIndexController extends Notifier<int> {
 //   n:<host>   a single node
 //   c:<country> every node in that country
 // ----------------------------------------------------------------------------
-final favoritesProvider =
-    NotifierProvider<FavoritesController, Set<String>>(FavoritesController.new);
+final favoritesProvider = NotifierProvider<FavoritesController, Set<String>>(
+  FavoritesController.new,
+);
 
 class FavoritesController extends Notifier<Set<String>> {
   static const _nodePrefix = 'n:';
@@ -148,7 +155,9 @@ class FavoritesController extends Notifier<Set<String>> {
 // ----------------------------------------------------------------------------
 // Protocol + nodes
 // ----------------------------------------------------------------------------
-final protocolProvider = NotifierProvider<ProtocolController, ProtocolType>(ProtocolController.new);
+final protocolProvider = NotifierProvider<ProtocolController, ProtocolType>(
+  ProtocolController.new,
+);
 
 class ProtocolController extends Notifier<ProtocolType> {
   @override
@@ -168,7 +177,9 @@ class ProtocolController extends Notifier<ProtocolType> {
 // ----------------------------------------------------------------------------
 // Imported configs (parsed .conf / .ovpn) — fed to the matching backend.
 // ----------------------------------------------------------------------------
-final configsProvider = NotifierProvider<ConfigsController, List<AppConfig>>(ConfigsController.new);
+final configsProvider = NotifierProvider<ConfigsController, List<AppConfig>>(
+  ConfigsController.new,
+);
 
 class ConfigsController extends Notifier<List<AppConfig>> {
   @override
@@ -191,7 +202,9 @@ class ConfigsController extends Notifier<List<AppConfig>> {
   }
 }
 
-final nodesProvider = NotifierProvider<NodesController, List<VpnNode>>(NodesController.new);
+final nodesProvider = NotifierProvider<NodesController, List<VpnNode>>(
+  NodesController.new,
+);
 
 class NodesController extends Notifier<List<VpnNode>> {
   @override
@@ -257,7 +270,9 @@ class NodesController extends Notifier<List<VpnNode>> {
   }
 }
 
-final selectedNodeProvider = NotifierProvider<SelectedNodeController, VpnNode?>(SelectedNodeController.new);
+final selectedNodeProvider = NotifierProvider<SelectedNodeController, VpnNode?>(
+  SelectedNodeController.new,
+);
 
 class SelectedNodeController extends Notifier<VpnNode?> {
   @override
@@ -276,24 +291,44 @@ class SelectedNodeController extends Notifier<VpnNode?> {
   }
 }
 
+/// The node that the current tunnel was actually started against.
+///
+/// The node list stays selectable while connected, so the dashboard cannot use
+/// [selectedNodeProvider] for the live exit card: picking a different node must
+/// not relabel the tunnel that is already running.
+final activeNodeProvider = NotifierProvider<ActiveNodeController, VpnNode?>(
+  ActiveNodeController.new,
+);
+
+class ActiveNodeController extends Notifier<VpnNode?> {
+  @override
+  VpnNode? build() => null;
+
+  void set(VpnNode? node) => state = node;
+
+  void clear() => state = null;
+}
+
 // ----------------------------------------------------------------------------
 // Connection controller (unified backend lifecycle)
 // ----------------------------------------------------------------------------
 final connectionProvider =
-    NotifierProvider<ConnectionController, ConnectionSnapshot>(ConnectionController.new);
+    NotifierProvider<ConnectionController, ConnectionSnapshot>(
+      ConnectionController.new,
+    );
 
 /// TCP port that decides whether a node is usable for this protocol.
 /// IKEv2 (UDP 500/4500) and WireGuard (UDP) cannot be probed with a TCP connect.
 int? latencyPortFor(ProtocolType protocol) => switch (protocol) {
-      ProtocolType.openvpn => 1194,
-      // IKEv2 itself is UDP 500/4500; TCP 443 is the reachability proxy the
-      // official client also uses for its server-latency probe.
-      ProtocolType.ikev2 => 443,
-      ProtocolType.tlsHttps => 443,
-      ProtocolType.tlsSmtp => 465,
-      ProtocolType.ssh => 2222,
-      _ => null,
-    };
+  ProtocolType.openvpn => 1194,
+  // IKEv2 itself is UDP 500/4500; TCP 443 is the reachability proxy the
+  // official client also uses for its server-latency probe.
+  ProtocolType.ikev2 => 443,
+  ProtocolType.tlsHttps => 443,
+  ProtocolType.tlsSmtp => 465,
+  ProtocolType.ssh => 2222,
+  _ => null,
+};
 
 class ConnectionController extends Notifier<ConnectionSnapshot> {
   TunnelBackend? _backend;
@@ -311,8 +346,9 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     return ConnectionSnapshot.idle;
   }
 
-  LogSink get _sink => (level, source, message) =>
-      ref.read(logProvider.notifier).add(level, source, message);
+  LogSink get _sink =>
+      (level, source, message) =>
+          ref.read(logProvider.notifier).add(level, source, message);
 
   Future<void> toggle() async {
     if (state.status == ConnectionStatus.disconnecting) return;
@@ -330,7 +366,8 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     var node = ref.read(selectedNodeProvider);
     node = await _reachableNode(proto, node);
     final cfg = ref.read(configsProvider.notifier).firstOkFor(proto);
-    final fallbackHost = cfg?.openVpn?.primaryRemote?.host ??
+    final fallbackHost =
+        cfg?.openVpn?.primaryRemote?.host ??
         cfg?.ikev2?.gateway ??
         (cfg?.wireGuard?.peers.isNotEmpty == true
             ? cfg!.wireGuard!.peers.first.endpointHost
@@ -362,8 +399,12 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
       if (th != null && th.trim().isNotEmpty) tlsHost = th.trim();
       final sni = await storage.readPref(StorageService.kTlsTunnelSni);
       if (sni != null && sni.trim().isNotEmpty) tlsSni = sni.trim();
-      sshPort = int.tryParse(await storage.readPref(StorageService.kSshPort) ?? '');
-      sshTargetPort = int.tryParse(await storage.readPref(StorageService.kSshTargetPort) ?? '');
+      sshPort = int.tryParse(
+        await storage.readPref(StorageService.kSshPort) ?? '',
+      );
+      sshTargetPort = int.tryParse(
+        await storage.readPref(StorageService.kSshTargetPort) ?? '',
+      );
     } catch (_) {
       // secure storage may be unavailable (e.g. tests) — proceed without prefs
     }
@@ -386,32 +427,47 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
           username: username ?? '',
         );
         ikev2 = Ikev2ProfileParser.parse(raw);
-        _sink(LogLevel.info, proto.label, '已获取 ${node.name} 的 IKEv2 配置（${ikev2.serverIdentity}）');
+        _sink(
+          LogLevel.info,
+          proto.label,
+          '已获取 ${node.name} 的 IKEv2 配置（${ikev2.serverIdentity}）',
+        );
       } catch (e) {
-        _sink(LogLevel.warning, proto.label, 'IKEv2 配置下发失败：${redactLogMessage('$e')}');
+        _sink(
+          LogLevel.warning,
+          proto.label,
+          'IKEv2 配置下发失败：${redactLogMessage('$e')}',
+        );
       } finally {
         api.close();
       }
     }
-    final backend = createBackend(proto, _sink,
-        host: host,
-        username: username,
-        password: password,
-        vpnPassword: vpnPassword,
-        wireGuard: wg,
-        openVpn: ovpn,
-        ikev2: ikev2,
-        tlsHost: tlsHost,
-        tlsSni: tlsSni,
-        sshPort: sshPort,
-        sshTargetPort: sshTargetPort);
+    final backend = createBackend(
+      proto,
+      _sink,
+      host: host,
+      username: username,
+      password: password,
+      vpnPassword: vpnPassword,
+      wireGuard: wg,
+      openVpn: ovpn,
+      ikev2: ikev2,
+      tlsHost: tlsHost,
+      tlsSni: tlsSni,
+      sshPort: sshPort,
+      sshTargetPort: sshTargetPort,
+    );
     _backend = backend;
+    ref.read(activeNodeProvider.notifier).set(node);
     _sub = backend.changes.listen((s) => state = s);
     final targetName = node?.name ?? host;
     _sink(LogLevel.info, proto.label, '目标节点 $targetName ($host)');
     await backend.connect();
     // ensure the final state is reflected deterministically (stream delivery is async)
     state = backend.snapshot;
+    if (state.status != ConnectionStatus.connected) {
+      ref.read(activeNodeProvider.notifier).clear();
+    }
     ref.read(trafficHistoryProvider.notifier).reset();
     // One-second sampling drives both the live figures and the dashboard chart.
     // OpenVPN reports its own rates; counter-based tunnels are converted here.
@@ -433,11 +489,14 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
       }
       final current = state;
       if (current.status != ConnectionStatus.connected) return;
-      ref.read(trafficHistoryProvider.notifier).record(
+      ref
+          .read(trafficHistoryProvider.notifier)
+          .record(
             uploadBytesPerSec: current.uploadBytesPerSec,
             downloadBytesPerSec: current.downloadBytesPerSec,
-            totalUploadBytes:
-                current.totalUploadBytes > 0 ? current.totalUploadBytes : null,
+            totalUploadBytes: current.totalUploadBytes > 0
+                ? current.totalUploadBytes
+                : null,
             totalDownloadBytes: current.totalDownloadBytes > 0
                 ? current.totalDownloadBytes
                 : null,
@@ -452,12 +511,15 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     _statTimer?.cancel();
     _statTimer = null;
     _meter = null;
-    ref.read(trafficHistoryProvider.notifier).record(
+    ref
+        .read(trafficHistoryProvider.notifier)
+        .record(
           uploadBytesPerSec: 0,
           downloadBytesPerSec: 0,
           totalUploadBytes: state.totalUploadBytes,
           totalDownloadBytes: state.totalDownloadBytes,
         );
+    ref.read(activeNodeProvider.notifier).clear();
     state = _backend?.snapshot ?? ConnectionSnapshot.idle;
     if (state.status == ConnectionStatus.error) {
       // A failed engine keeps its error snapshot; leaving it on screen makes
@@ -491,6 +553,7 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     await _sub?.cancel();
     _sub = null;
     await _releaseBackend();
+    ref.read(activeNodeProvider.notifier).clear();
     state = ConnectionSnapshot.idle.copyWith(protocol: next.label);
   }
 
@@ -505,18 +568,20 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
   /// Before starting the engine, hop to a node that actually accepts the
   /// protocol's TCP port. The 1194 port is blocked on many networks while 443
   /// stays open, which is exactly why the official app ships TLS transports.
-  Future<VpnNode?> _reachableNode(ProtocolType proto, VpnNode? preferred) async {
+  Future<VpnNode?> _reachableNode(
+    ProtocolType proto,
+    VpnNode? preferred,
+  ) async {
     final port = latencyPortFor(proto);
     if (port == null || preferred == null) return preferred;
     if (await probeTcpLatency(preferred.host, port: port) != null) {
       return preferred;
     }
-    final candidates = ref
-        .read(nodesProvider)
-        .where((n) => n.host != preferred.host)
-        .toList()
-      ..sort((a, b) =>
-          (a.latencyMs ?? 9999).compareTo(b.latencyMs ?? 9999));
+    final candidates =
+        ref.read(nodesProvider).where((n) => n.host != preferred.host).toList()
+          ..sort(
+            (a, b) => (a.latencyMs ?? 9999).compareTo(b.latencyMs ?? 9999),
+          );
     for (final candidate in candidates.take(4)) {
       if (await probeTcpLatency(candidate.host, port: port) != null) {
         ref.read(selectedNodeProvider.notifier).select(candidate);

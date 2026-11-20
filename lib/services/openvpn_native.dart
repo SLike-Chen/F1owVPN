@@ -6,9 +6,12 @@ import 'package:flutter/services.dart';
 /// Kotlin `MainActivity` implements the channel; in this build it answers
 /// honestly (`isSupported=false`), so the UI stays 未验证.
 class OpenVpnNative {
-  OpenVpnNative({bool? isAndroid}) : _isAndroid = isAndroid ?? Platform.isAndroid;
+  OpenVpnNative({bool? isAndroid})
+    : _isAndroid = isAndroid ?? Platform.isAndroid;
 
-  static const MethodChannel channel = MethodChannel('com.f1pw.slike.app/openvpn');
+  static const MethodChannel channel = MethodChannel(
+    'com.f1ow.slike.app/openvpn',
+  );
   final bool _isAndroid;
 
   Future<bool> isSupported() async {
@@ -24,7 +27,11 @@ class OpenVpnNative {
   Future<String> start({required String name, required String config}) async {
     if (!_isAndroid) return 'unsupported';
     try {
-      return await channel.invokeMethod<String>('start', {'name': name, 'config': config}) ?? 'ok';
+      return await channel.invokeMethod<String>('start', {
+            'name': name,
+            'config': config,
+          }) ??
+          'ok';
     } catch (e) {
       return 'error: $e';
     }

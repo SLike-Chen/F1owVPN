@@ -8,9 +8,12 @@ import 'package:flutter/services.dart';
 /// The native kernel is NOT integrated in this build; the Kotlin handler answers
 /// `isSupported=false` / `unimplemented` so the UI stays honest (未验证).
 class WireGuardNative {
-  WireGuardNative({bool? isAndroid}) : _isAndroid = isAndroid ?? Platform.isAndroid;
+  WireGuardNative({bool? isAndroid})
+    : _isAndroid = isAndroid ?? Platform.isAndroid;
 
-  static const MethodChannel channel = MethodChannel('com.f1pw.slike.app/wireguard');
+  static const MethodChannel channel = MethodChannel(
+    'com.f1ow.slike.app/wireguard',
+  );
   final bool _isAndroid;
 
   Future<bool> isSupported() async {
@@ -27,7 +30,10 @@ class WireGuardNative {
   Future<String> up({required String name, required String uapi}) async {
     if (!_isAndroid) return 'unsupported';
     try {
-      final v = await channel.invokeMethod<String>('up', {'name': name, 'config': uapi});
+      final v = await channel.invokeMethod<String>('up', {
+        'name': name,
+        'config': uapi,
+      });
       return v ?? 'ok';
     } catch (e) {
       return 'error: $e';

@@ -1,6 +1,6 @@
 # THIRD_PARTY_NOTICES
 
-本项目（F1ow，FlowVPN 独立客户端，`com.f1pw.slike.app`）自身代码为独立实现。下列第三方组件按其各自许可证分发，使用/集成时须履行相应义务。
+本项目（F1ow，FlowVPN 独立客户端，`com.f1ow.slike.app`）自身代码为独立实现。下列第三方组件按其各自许可证分发，使用/集成时须履行相应义务。
 
 ## 参考（非代码依赖）
 

@@ -153,9 +153,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   icon: Icons.receipt_long_rounded,
                   trailing: _CountBadge(count: logs.length),
                   showChevron: true,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const LogsPage()),
-                  ),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute(builder: (_) => const LogsPage())),
                 ),
               ],
             ),
@@ -215,8 +215,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                       color: scheme.outline,
                     ),
                   ),
-                  onTap: () =>
-                      setState(() => _showAdvanced = !_showAdvanced),
+                  onTap: () => setState(() => _showAdvanced = !_showAdvanced),
                 ),
                 AnimatedSize(
                   duration: AppMotion.normal,
@@ -291,11 +290,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             _section('协议状态'),
             AppGroup(
-              footer:
-                  'OpenVPN、TLS HTTPS、TLS SMTP、SSH 共用同一套 OpenVPN 数据面；IPSec / IKEv2 使用内置 strongSwan。',
+              footer: 'OpenVPN、TLS HTTPS、TLS SMTP、SSH 共用同一套 OpenVPN 数据面；IPSec 使用内置 strongSwan（IKEv2）。',
               children: [
-                for (final p in ProtocolType.values)
-                  _ProtocolRow(protocol: p),
+                for (final p in ProtocolType.values) _ProtocolRow(protocol: p),
               ],
             ),
             _section('关于'),
@@ -328,17 +325,17 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   }
 
   Widget _section(String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
-        child: Text(
-          title,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.1,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
+    child: Text(
+      title,
+      style: TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.1,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
 
   Future<void> _pickProtocol() async {
     final current = ref.read(protocolProvider);
@@ -371,8 +368,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 leading: Icon(p.icon),
                 title: Text(p.label),
                 subtitle: Text(p.subtitle),
-                trailing:
-                    p == current ? const Icon(Icons.check_rounded) : null,
+                trailing: p == current ? const Icon(Icons.check_rounded) : null,
                 onTap: () => Navigator.pop(ctx, p),
               ),
             const SizedBox(height: 8),
@@ -399,9 +395,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       _sshTargetCtrl.text.trim(),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('隧道参数已保存')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('隧道参数已保存')));
   }
 
   Future<void> _confirmLogout() async {
@@ -463,8 +458,9 @@ class _ThemeSegmented extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final selectedIndex =
-        _options.indexWhere((option) => option.$1 == mode).clamp(0, 2);
+    final selectedIndex = _options
+        .indexWhere((option) => option.$1 == mode)
+        .clamp(0, 2);
     return LayoutBuilder(
       builder: (context, constraints) {
         final segmentWidth = (constraints.maxWidth - 6) / _options.length;
@@ -540,17 +536,15 @@ class _ProtocolRow extends StatelessWidget {
   final ProtocolType protocol;
 
   ({String label, Color color}) get _status => switch (protocol) {
-        ProtocolType.openvpn ||
-        ProtocolType.tlsHttps ||
-        ProtocolType.tlsSmtp ||
-        ProtocolType.ssh =>
-          (label: '可用', color: AppColors.connected),
-        // strongSwan is bundled and negotiates, but FlowVPN's responder
-        // authenticates with a certificate it never publishes.
-        ProtocolType.ikev2 =>
-          (label: '待服务端证书', color: AppColors.warning),
-        _ => (label: '未接入', color: AppColors.danger),
-      };
+    ProtocolType.openvpn ||
+    ProtocolType.tlsHttps ||
+    ProtocolType.tlsSmtp ||
+    ProtocolType.ssh => (label: '可用', color: AppColors.connected),
+    // strongSwan is bundled and negotiates, but FlowVPN's responder
+    // authenticates with a certificate it never publishes.
+    ProtocolType.ikev2 => (label: '待服务端证书', color: AppColors.warning),
+    _ => (label: '未接入', color: AppColors.danger),
+  };
 
   @override
   Widget build(BuildContext context) {

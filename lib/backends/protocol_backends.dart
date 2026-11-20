@@ -28,8 +28,8 @@ typedef InnerVpnFactory = TunnelBackend Function();
 
 class WireGuardBackend extends BaseBackend {
   WireGuardBackend(LogSink log, {this.config, WireGuardNative? native})
-      : _native = native ?? WireGuardNative(),
-        super(ProtocolType.wireguard, log);
+    : _native = native ?? WireGuardNative(),
+      super(ProtocolType.wireguard, log);
 
   final WireGuardConfig? config;
   final WireGuardNative _native;
@@ -41,27 +41,47 @@ class WireGuardBackend extends BaseBackend {
   Future<void> connect() async {
     final cfg = config;
     if (cfg == null) {
-      emit(snapshot.copyWith(
-          status: ConnectionStatus.unverified, message: '未导入 WireGuard 配置（.conf），未验证'));
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.unverified,
+          message: '未导入 WireGuard 配置（.conf），未验证',
+        ),
+      );
       return;
     }
     log(LogLevel.info, type.label, '启动 WireGuard 内核（${cfg.primaryEndpoint}）');
-    emit(snapshot.copyWith(
-        status: ConnectionStatus.connecting, message: '正在启动 WireGuard 内核…', protocol: type.label));
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.connecting,
+        message: '正在启动 WireGuard 内核…',
+        protocol: type.label,
+      ),
+    );
     final supported = await _native.isSupported();
     if (!supported) {
-      emit(snapshot.copyWith(
+      emit(
+        snapshot.copyWith(
           status: ConnectionStatus.unverified,
-          message: '原生 WireGuard 内核未接入（isSupported=false），未验证'));
+          message: '原生 WireGuard 内核未接入（isSupported=false），未验证',
+        ),
+      );
       return;
     }
     final r = await _native.up(name: 'f1ow0', uapi: WireGuardCodec.toUapi(cfg));
     if (r == 'ok') {
-      emit(snapshot.copyWith(
+      emit(
+        snapshot.copyWith(
           status: ConnectionStatus.unverified,
-          message: 'WireGuard 内核已 up（$r），但 TUN 数据面未验证'));
+          message: 'WireGuard 内核已 up（$r），但 TUN 数据面未验证',
+        ),
+      );
     } else {
-      emit(snapshot.copyWith(status: ConnectionStatus.error, message: 'WireGuard 启动失败：$r'));
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.error,
+          message: 'WireGuard 启动失败：$r',
+        ),
+      );
       log(LogLevel.error, type.label, 'WireGuard up 失败：$r');
     }
   }
@@ -113,7 +133,7 @@ class OpenVPNBackend extends BaseBackend {
   /// This mirrors `VpnService.Builder.addDisallowedApplication(getPackageName())`.
   final List<String> bypassPackages;
 
-  static const String appPackageId = 'com.f1pw.slike.app';
+  static const String appPackageId = 'com.f1ow.slike.app';
 
   OpenVPN? _engine;
   StreamSubscription<VPNStage>? _stageSub;
@@ -169,7 +189,9 @@ class OpenVPNBackend extends BaseBackend {
       },
     );
     _engine = engine;
-    _stageSub = engine.stageStream.listen((stage) => _onStage(stage, stage.name));
+    _stageSub = engine.stageStream.listen(
+      (stage) => _onStage(stage, stage.name),
+    );
     _statusSub = engine.statusStream.listen(_onStatus);
     _logSub = engine.logStream.listen(_onLog);
 
@@ -213,7 +235,11 @@ class OpenVPNBackend extends BaseBackend {
     }
   }
 
-  Future<String> _buildProfile(String remoteHost, String user, String pass) async {
+  Future<String> _buildProfile(
+    String remoteHost,
+    String user,
+    String pass,
+  ) async {
     final raw = config?.raw;
     if (raw != null && raw.trim().isNotEmpty) return raw;
     final ca = await rootBundle.loadString(caAsset);
@@ -261,7 +287,10 @@ class OpenVPNBackend extends BaseBackend {
       case VPNStage.connected:
         _connectTimeout?.cancel();
         _autoRetries = 0;
-        _emitStatus(ConnectionStatus.connected, '已连接 · ${_effectiveHost() ?? ''}');
+        _emitStatus(
+          ConnectionStatus.connected,
+          '已连接 · ${_effectiveHost() ?? ''}',
+        );
         log(LogLevel.info, type.label, 'OpenVPN 隧道已建立');
       case VPNStage.reconnect:
         _emitStatus(ConnectionStatus.reconnecting, '连接中断，正在重连…');
@@ -310,14 +339,14 @@ class OpenVPNBackend extends BaseBackend {
   }
 
   String _stageLabel(VPNStage stage) => switch (stage) {
-        VPNStage.resolve => '正在解析服务器地址…',
-        VPNStage.tcp_connect || VPNStage.udp_connect => '正在连接服务器…',
-        VPNStage.wait_connection => '等待服务器响应…',
-        VPNStage.get_config => '正在获取服务器配置…',
-        VPNStage.assign_ip || VPNStage.add_routes => '正在配置网络…',
-        VPNStage.vpn_generate_config => '正在生成配置…',
-        _ => '正在连接…',
-      };
+    VPNStage.resolve => '正在解析服务器地址…',
+    VPNStage.tcp_connect || VPNStage.udp_connect => '正在连接服务器…',
+    VPNStage.wait_connection => '等待服务器响应…',
+    VPNStage.get_config => '正在获取服务器配置…',
+    VPNStage.assign_ip || VPNStage.add_routes => '正在配置网络…',
+    VPNStage.vpn_generate_config => '正在生成配置…',
+    _ => '正在连接…',
+  };
 
   Future<void> _reportEngineError() async {
     String? detail;
@@ -345,13 +374,15 @@ class OpenVPNBackend extends BaseBackend {
         : DateTime.now().difference(status.connectedOn!);
     final totalIn = int.tryParse(status.byteIn ?? '') ?? 0;
     final totalOut = int.tryParse(status.byteOut ?? '') ?? 0;
-    emit(snapshot.copyWith(
-      duration: duration.isNegative ? Duration.zero : duration,
-      uploadBytesPerSec: status.speedOut ?? 0,
-      downloadBytesPerSec: status.speedIn ?? 0,
-      totalUploadBytes: totalOut,
-      totalDownloadBytes: totalIn,
-    ));
+    emit(
+      snapshot.copyWith(
+        duration: duration.isNegative ? Duration.zero : duration,
+        uploadBytesPerSec: status.speedOut ?? 0,
+        downloadBytesPerSec: status.speedIn ?? 0,
+        totalUploadBytes: totalOut,
+        totalDownloadBytes: totalIn,
+      ),
+    );
   }
 
   void _onLog(VpnLog entry) {
@@ -365,17 +396,22 @@ class OpenVPNBackend extends BaseBackend {
   }
 
   void _emitStatus(ConnectionStatus status, String message) {
-    emit(snapshot.copyWith(
-      status: status,
-      message: message,
-      protocol: type.label,
-      uploadBytesPerSec:
-          status == ConnectionStatus.connected ? snapshot.uploadBytesPerSec : 0,
-      downloadBytesPerSec:
-          status == ConnectionStatus.connected ? snapshot.downloadBytesPerSec : 0,
-      duration:
-          status == ConnectionStatus.connected ? snapshot.duration : Duration.zero,
-    ));
+    emit(
+      snapshot.copyWith(
+        status: status,
+        message: message,
+        protocol: type.label,
+        uploadBytesPerSec: status == ConnectionStatus.connected
+            ? snapshot.uploadBytesPerSec
+            : 0,
+        downloadBytesPerSec: status == ConnectionStatus.connected
+            ? snapshot.downloadBytesPerSec
+            : 0,
+        duration: status == ConnectionStatus.connected
+            ? snapshot.duration
+            : Duration.zero,
+      ),
+    );
   }
 
   @override
@@ -425,10 +461,14 @@ class OpenVPNBackend extends BaseBackend {
 /// profile from `ss.php`: type `ikev2-eap`, gateway = remote.addr,
 /// server identity = remote.id (`flow.host`), EAP identity = account email.
 class Ikev2Backend extends BaseBackend implements TunnelStats {
-  Ikev2Backend(LogSink log,
-      {this.profile, this.username, this.password, Ikev2Native? native})
-      : _native = native ?? Ikev2Native(),
-        super(ProtocolType.ikev2, log);
+  Ikev2Backend(
+    LogSink log, {
+    this.profile,
+    this.username,
+    this.password,
+    Ikev2Native? native,
+  }) : _native = native ?? Ikev2Native(),
+       super(ProtocolType.ikev2, log);
 
   final Ikev2Profile? profile;
   final String? username;
@@ -453,9 +493,8 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
   int get downloadBytes => _downBytes;
 
   @override
-  String get unimplementedReason => profile == null
-      ? '未获取到该节点的 IKEv2 配置'
-      : 'IKEv2 尚未连接';
+  String get unimplementedReason =>
+      profile == null ? '未获取到该节点的 IKEv2 配置' : 'IKEv2 尚未连接';
 
   @override
   Future<void> connect() async {
@@ -476,11 +515,13 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
       _fail('尚未获取连接密码，请先完成一次验证');
       return;
     }
-    emit(snapshot.copyWith(
-      status: ConnectionStatus.connecting,
-      message: '正在准备 IKEv2…',
-      protocol: type.label,
-    ));
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.connecting,
+        message: '正在准备 IKEv2…',
+        protocol: type.label,
+      ),
+    );
     if (!await _native.isSupported()) {
       _fail('本机未加载 IKEv2 引擎（strongSwan），请安装完整版 APK');
       return;
@@ -494,12 +535,17 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
     await _trafficSub?.cancel();
     _stateSub = _native.states.listen(_onState);
     _trafficSub = _native.traffic.listen(_onTraffic);
-    emit(snapshot.copyWith(
-      status: ConnectionStatus.connecting,
-      message: '正在与 ${p.gateway} 协商 IKEv2…',
-    ));
-    log(LogLevel.info, type.label,
-        'IKEv2-EAP ${p.gateway} · 身份 ${p.serverIdentity} · EAP $user');
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.connecting,
+        message: '正在与 ${p.gateway} 协商 IKEv2…',
+      ),
+    );
+    log(
+      LogLevel.info,
+      type.label,
+      'IKEv2-EAP ${p.gateway} · 身份 ${p.serverIdentity} · EAP $user',
+    );
     final result = await _native.start(
       server: p.gateway,
       username: user,
@@ -517,12 +563,16 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
       return;
     }
     _connectTimeout = Timer(const Duration(seconds: 45), () {
-      if (_stopRequested || snapshot.status == ConnectionStatus.connected) return;
+      if (_stopRequested || snapshot.status == ConnectionStatus.connected) {
+        return;
+      }
       log(LogLevel.warning, type.label, 'IKEv2 协商超时（45 秒）');
-      emit(snapshot.copyWith(
-        status: ConnectionStatus.error,
-        message: 'IKEv2 协商超时，请更换节点或协议后重试',
-      ));
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.error,
+          message: 'IKEv2 协商超时，请更换节点或协议后重试',
+        ),
+      );
       _native.stop();
     });
   }
@@ -537,26 +587,32 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
           emit(ConnectionSnapshot.idle.copyWith(protocol: type.label));
         }
       case 1: // CONNECTING
-        emit(snapshot.copyWith(
-          status: ConnectionStatus.connecting,
-          message: '正在协商 IKEv2…',
-          protocol: type.label,
-        ));
+        emit(
+          snapshot.copyWith(
+            status: ConnectionStatus.connecting,
+            message: '正在协商 IKEv2…',
+            protocol: type.label,
+          ),
+        );
       case 2: // CONNECTED
         _connectTimeout?.cancel();
         _connectedAt = DateTime.now();
-        emit(snapshot.copyWith(
-          status: ConnectionStatus.connected,
-          message: '已连接 · ${profile?.gateway ?? ''}',
-          protocol: type.label,
-          duration: Duration.zero,
-        ));
+        emit(
+          snapshot.copyWith(
+            status: ConnectionStatus.connected,
+            message: '已连接 · ${profile?.gateway ?? ''}',
+            protocol: type.label,
+            duration: Duration.zero,
+          ),
+        );
         log(LogLevel.info, type.label, 'IKEv2 隧道已建立');
       case 3: // DISCONNECTING
-        emit(snapshot.copyWith(
-          status: ConnectionStatus.disconnecting,
-          message: '正在断开…',
-        ));
+        emit(
+          snapshot.copyWith(
+            status: ConnectionStatus.disconnecting,
+            message: '正在断开…',
+          ),
+        );
       case 4: // error
         _connectTimeout?.cancel();
         unawaited(_reportError());
@@ -574,18 +630,22 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
       7 => '服务器证书不可用',
       _ => 'IKEv2 连接失败，请查看日志',
     };
-    log(LogLevel.error, type.label,
-        'IKEv2 错误 ${code ?? '?'}：$message');
+    log(LogLevel.error, type.label, 'IKEv2 错误 ${code ?? '?'}：$message');
     if (code == 2) {
-      log(LogLevel.warning, type.label,
-          '节点证书由 FlowVPN 私有 CA 现签现发，接口未提供根证书；'
-          '这条链路上请改用 TLS HTTPS / TLS SMTP / SSH，出口节点相同。');
+      log(
+        LogLevel.warning,
+        type.label,
+        '节点证书由 FlowVPN 私有 CA 现签现发，接口未提供根证书；'
+        '这条链路上请改用 TLS HTTPS / TLS SMTP / SSH，出口节点相同。',
+      );
     }
-    emit(snapshot.copyWith(
-      status: ConnectionStatus.error,
-      message: message,
-      protocol: type.label,
-    ));
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.error,
+        message: message,
+        protocol: type.label,
+      ),
+    );
   }
 
   void _onTraffic(Map<String, int> data) {
@@ -596,24 +656,28 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
     if (up > _upBytes) _upBytes = up;
     if (down > _downBytes) _downBytes = down;
     if (snapshot.status != ConnectionStatus.connected) return;
-    emit(snapshot.copyWith(
-      uploadBytesPerSec: _upSpeed,
-      downloadBytesPerSec: _downSpeed,
-      totalUploadBytes: _upBytes,
-      totalDownloadBytes: _downBytes,
-      duration: _connectedAt == null
-          ? snapshot.duration
-          : DateTime.now().difference(_connectedAt!),
-    ));
+    emit(
+      snapshot.copyWith(
+        uploadBytesPerSec: _upSpeed,
+        downloadBytesPerSec: _downSpeed,
+        totalUploadBytes: _upBytes,
+        totalDownloadBytes: _downBytes,
+        duration: _connectedAt == null
+            ? snapshot.duration
+            : DateTime.now().difference(_connectedAt!),
+      ),
+    );
   }
 
   void _fail(String message) {
     log(LogLevel.error, type.label, message);
-    emit(snapshot.copyWith(
-      status: ConnectionStatus.error,
-      message: message,
-      protocol: type.label,
-    ));
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.error,
+        message: message,
+        protocol: type.label,
+      ),
+    );
   }
 
   @override
@@ -622,7 +686,12 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
     _connectTimeout?.cancel();
     _connectTimeout = null;
     log(LogLevel.info, type.label, '断开 IKEv2');
-    emit(snapshot.copyWith(status: ConnectionStatus.disconnecting, message: '正在断开…'));
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.disconnecting,
+        message: '正在断开…',
+      ),
+    );
     await _native.stop();
     await _stateSub?.cancel();
     await _trafficSub?.cancel();
@@ -674,18 +743,34 @@ class TlsHttpsBackend extends BaseBackend implements TunnelStats {
   String get unimplementedReason => '未配置 TLS 隧道服务器';
 
   @override
-  Future<void> connect() => _connectTls(ProtocolType.tlsHttps, TlsTunnelMode.httpConnect, 'TLS HTTPS');
+  Future<void> connect() => _connectTls(
+    ProtocolType.tlsHttps,
+    TlsTunnelMode.httpConnect,
+    'TLS HTTPS',
+  );
 
-  Future<void> _connectTls(ProtocolType type, TlsTunnelMode mode, String label) async {
+  Future<void> _connectTls(
+    ProtocolType type,
+    TlsTunnelMode mode,
+    String label,
+  ) async {
     if (host == null || host!.isEmpty) {
-      emit(snapshot.copyWith(
+      emit(
+        snapshot.copyWith(
           status: ConnectionStatus.unverified,
-          message: '未配置服务器地址，外层 $label 隧道未建立，未验证'));
+          message: '未配置服务器地址，外层 $label 隧道未建立，未验证',
+        ),
+      );
       return;
     }
     log(LogLevel.info, label, '建立外层 $label 隧道 → $host:$port');
-    emit(snapshot.copyWith(
-        status: ConnectionStatus.connecting, message: '正在建立外层 $label 隧道…', protocol: label));
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.connecting,
+        message: '正在建立外层 $label 隧道…',
+        protocol: label,
+      ),
+    );
     final established = Completer<bool>();
     final proxy = TlsTunnelProxy(
       host: host!,
@@ -693,14 +778,19 @@ class TlsHttpsBackend extends BaseBackend implements TunnelStats {
       mode: mode,
       trustAll: trustAll,
       onState: (s) {
-        if (s == 'TLS_TUNNEL_ESTABLISHED' && !established.isCompleted) established.complete(true);
+        if (s == 'TLS_TUNNEL_ESTABLISHED' && !established.isCompleted) {
+          established.complete(true);
+        }
       },
     );
     Socket? probe;
     try {
       await proxy.start();
-      probe = await Socket.connect(InternetAddress.loopbackIPv4, proxy.localPort,
-          timeout: const Duration(seconds: 5));
+      probe = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        proxy.localPort,
+        timeout: const Duration(seconds: 5),
+      );
       var ok = false;
       try {
         ok = await established.future.timeout(const Duration(seconds: 10));
@@ -710,10 +800,14 @@ class TlsHttpsBackend extends BaseBackend implements TunnelStats {
       if (!ok) throw Exception('外层 TLS 握手失败');
       _tunnel = proxy;
       log(LogLevel.info, label, '外层 $label 隧道已建立（$host:$port），启动 OpenVPN');
-      emit(snapshot.copyWith(
+      emit(
+        snapshot.copyWith(
           status: ConnectionStatus.connecting,
-          message: '外层隧道已建立，正在启动 OpenVPN…'));
-      final vpn = innerFactory?.call() ??
+          message: '外层隧道已建立，正在启动 OpenVPN…',
+        ),
+      );
+      final vpn =
+          innerFactory?.call() ??
           OpenVPNBackend(
             log,
             host: host,
@@ -737,7 +831,12 @@ class TlsHttpsBackend extends BaseBackend implements TunnelStats {
       }
     } catch (e) {
       await proxy.close();
-      emit(snapshot.copyWith(status: ConnectionStatus.error, message: '$label 隧道建立失败：$e'));
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.error,
+          message: '$label 隧道建立失败：$e',
+        ),
+      );
       log(LogLevel.error, label, '$label 隧道建立失败：$e');
     } finally {
       try {
@@ -796,14 +895,22 @@ class TlsSmtpBackend extends BaseBackend implements TunnelStats {
   @override
   Future<void> connect() async {
     if (host == null || host!.isEmpty) {
-      emit(snapshot.copyWith(
+      emit(
+        snapshot.copyWith(
           status: ConnectionStatus.unverified,
-          message: '未配置服务器地址，外层 TLS SMTP 隧道未建立，未验证'));
+          message: '未配置服务器地址，外层 TLS SMTP 隧道未建立，未验证',
+        ),
+      );
       return;
     }
     log(LogLevel.info, type.label, '建立外层 TLS SMTP 隧道 → $host:$port');
-    emit(snapshot.copyWith(
-        status: ConnectionStatus.connecting, message: '正在建立外层 TLS SMTP 隧道…', protocol: type.label));
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.connecting,
+        message: '正在建立外层 TLS SMTP 隧道…',
+        protocol: type.label,
+      ),
+    );
     final established = Completer<bool>();
     final proxy = TlsTunnelProxy(
       host: host!,
@@ -811,14 +918,19 @@ class TlsSmtpBackend extends BaseBackend implements TunnelStats {
       mode: TlsTunnelMode.smtp,
       trustAll: trustAll,
       onState: (s) {
-        if (s == 'TLS_TUNNEL_ESTABLISHED' && !established.isCompleted) established.complete(true);
+        if (s == 'TLS_TUNNEL_ESTABLISHED' && !established.isCompleted) {
+          established.complete(true);
+        }
       },
     );
     Socket? probe;
     try {
       await proxy.start();
-      probe = await Socket.connect(InternetAddress.loopbackIPv4, proxy.localPort,
-          timeout: const Duration(seconds: 5));
+      probe = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        proxy.localPort,
+        timeout: const Duration(seconds: 5),
+      );
       var ok = false;
       try {
         ok = await established.future.timeout(const Duration(seconds: 10));
@@ -827,11 +939,19 @@ class TlsSmtpBackend extends BaseBackend implements TunnelStats {
       }
       if (!ok) throw Exception('外层 TLS/伪 SMTP 握手失败');
       _tunnel = proxy;
-      log(LogLevel.info, type.label, '外层 TLS SMTP 隧道已建立（$host:$port），启动 OpenVPN');
-      emit(snapshot.copyWith(
+      log(
+        LogLevel.info,
+        type.label,
+        '外层 TLS SMTP 隧道已建立（$host:$port），启动 OpenVPN',
+      );
+      emit(
+        snapshot.copyWith(
           status: ConnectionStatus.connecting,
-          message: '外层隧道已建立，正在启动 OpenVPN…'));
-      final vpn = innerFactory?.call() ??
+          message: '外层隧道已建立，正在启动 OpenVPN…',
+        ),
+      );
+      final vpn =
+          innerFactory?.call() ??
           OpenVPNBackend(
             log,
             host: host,
@@ -857,7 +977,12 @@ class TlsSmtpBackend extends BaseBackend implements TunnelStats {
       }
     } catch (e) {
       await proxy.close();
-      emit(snapshot.copyWith(status: ConnectionStatus.error, message: 'TLS SMTP 隧道建立失败：$e'));
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.error,
+          message: 'TLS SMTP 隧道建立失败：$e',
+        ),
+      );
       log(LogLevel.error, type.label, 'TLS SMTP 隧道建立失败：$e');
     } finally {
       try {
@@ -882,15 +1007,16 @@ class TlsSmtpBackend extends BaseBackend implements TunnelStats {
 }
 
 class SshSocksTunBackend extends BaseBackend {
-  SshSocksTunBackend(LogSink log,
-      {this.host,
-      this.port = 2222,
-      this.username,
-      this.password,
-      this.vpnPassword,
-      this.targetPort = 1194,
-      this.innerFactory})
-      : super(ProtocolType.ssh, log);
+  SshSocksTunBackend(
+    LogSink log, {
+    this.host,
+    this.port = 2222,
+    this.username,
+    this.password,
+    this.vpnPassword,
+    this.targetPort = 1194,
+    this.innerFactory,
+  }) : super(ProtocolType.ssh, log);
 
   final String? host;
   final int port;
@@ -909,19 +1035,31 @@ class SshSocksTunBackend extends BaseBackend {
   @override
   Future<void> connect() async {
     if (host == null || host!.isEmpty) {
-      emit(snapshot.copyWith(
-          status: ConnectionStatus.unverified, message: '未配置服务器地址，SSH 隧道未建立，未验证'));
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.unverified,
+          message: '未配置服务器地址，SSH 隧道未建立，未验证',
+        ),
+      );
       return;
     }
     if (username == null || username!.isEmpty) {
-      emit(snapshot.copyWith(
+      emit(
+        snapshot.copyWith(
           status: ConnectionStatus.unverified,
-          message: '缺少 SSH 用户名（请在设置中填写账号），SSH 隧道未建立，未验证'));
+          message: '缺少 SSH 用户名（请在设置中填写账号），SSH 隧道未建立，未验证',
+        ),
+      );
       return;
     }
     log(LogLevel.info, type.label, 'SSH 登录 → $host:$port as $username');
-    emit(snapshot.copyWith(
-        status: ConnectionStatus.connecting, message: 'SSH 登录中…', protocol: type.label));
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.connecting,
+        message: 'SSH 登录中…',
+        protocol: type.label,
+      ),
+    );
     final proxy = SshTunnelProxy(
       host: host!,
       port: port,
@@ -933,11 +1071,19 @@ class SshSocksTunBackend extends BaseBackend {
     try {
       final lp = await proxy.start();
       _tunnel = proxy;
-      log(LogLevel.info, type.label, 'SSH 隧道已建立（本地 $lp → $host:$port），启动 OpenVPN');
-      emit(snapshot.copyWith(
+      log(
+        LogLevel.info,
+        type.label,
+        'SSH 隧道已建立（本地 $lp → $host:$port），启动 OpenVPN',
+      );
+      emit(
+        snapshot.copyWith(
           status: ConnectionStatus.connecting,
-          message: 'SSH 已登录，正在启动 OpenVPN…'));
-      final vpn = innerFactory?.call() ??
+          message: 'SSH 已登录，正在启动 OpenVPN…',
+        ),
+      );
+      final vpn =
+          innerFactory?.call() ??
           OpenVPNBackend(
             log,
             host: host,
@@ -948,7 +1094,9 @@ class SshSocksTunBackend extends BaseBackend {
             bypassPackages: const <String>[OpenVPNBackend.appPackageId],
           );
       _vpn = vpn;
-      _vpnSub = vpn.changes.listen((s) => emit(s.copyWith(protocol: type.label)));
+      _vpnSub = vpn.changes.listen(
+        (s) => emit(s.copyWith(protocol: type.label)),
+      );
       await vpn.connect();
       if (vpn.snapshot.status == ConnectionStatus.error ||
           vpn.snapshot.status == ConnectionStatus.unverified) {
@@ -961,7 +1109,12 @@ class SshSocksTunBackend extends BaseBackend {
       }
     } catch (e) {
       await proxy.close();
-      emit(snapshot.copyWith(status: ConnectionStatus.error, message: 'SSH 隧道建立失败：$e'));
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.error,
+          message: 'SSH 隧道建立失败：$e',
+        ),
+      );
       log(LogLevel.error, type.label, 'SSH 隧道建立失败：$e');
     }
   }
@@ -996,26 +1149,32 @@ TunnelBackend createBackend(
   int? sshPort,
   int? sshTargetPort,
 }) {
-  final effectiveTlsHost = (tlsHost != null && tlsHost.trim().isNotEmpty) ? tlsHost.trim() : host;
+  final effectiveTlsHost = (tlsHost != null && tlsHost.trim().isNotEmpty)
+      ? tlsHost.trim()
+      : host;
   switch (type) {
     case ProtocolType.wireguard:
       return WireGuardBackend(log, config: wireGuard);
     case ProtocolType.openvpn:
-      return OpenVPNBackend(log,
-          config: openVpn,
-          host: host,
-          username: username,
-          password: (vpnPassword != null && vpnPassword.isNotEmpty)
-              ? vpnPassword
-              : (openVpn?.raw != null ? password : null),
-          bypassPackages: const <String>[OpenVPNBackend.appPackageId]);
+      return OpenVPNBackend(
+        log,
+        config: openVpn,
+        host: host,
+        username: username,
+        password: (vpnPassword != null && vpnPassword.isNotEmpty)
+            ? vpnPassword
+            : (openVpn?.raw != null ? password : null),
+        bypassPackages: const <String>[OpenVPNBackend.appPackageId],
+      );
     case ProtocolType.ikev2:
-      return Ikev2Backend(log,
-          profile: ikev2,
-          username: username,
-          password: (vpnPassword != null && vpnPassword.isNotEmpty)
-              ? vpnPassword
-              : password);
+      return Ikev2Backend(
+        log,
+        profile: ikev2,
+        username: username,
+        password: (vpnPassword != null && vpnPassword.isNotEmpty)
+            ? vpnPassword
+            : password,
+      );
     case ProtocolType.tlsHttps:
       return TlsHttpsBackend(
         log,
@@ -1033,12 +1192,14 @@ TunnelBackend createBackend(
         sniHost: tlsSni,
       );
     case ProtocolType.ssh:
-      return SshSocksTunBackend(log,
-          host: host,
-          port: sshPort ?? 2222,
-          username: username,
-          password: password,
-          vpnPassword: vpnPassword,
-          targetPort: sshTargetPort ?? 1194);
+      return SshSocksTunBackend(
+        log,
+        host: host,
+        port: sshPort ?? 2222,
+        username: username,
+        password: password,
+        vpnPassword: vpnPassword,
+        targetPort: sshTargetPort ?? 1194,
+      );
   }
 }

@@ -73,7 +73,9 @@ class ExitProbeController extends Notifier<ExitProbeState> {
       return;
     }
     final generation = ++_generation;
-    state = state.copyWith(loading: true, failed: false, host: target);
+    state = previousHost == target
+        ? state.copyWith(loading: true, failed: false, host: target)
+        : ExitProbeState(loading: true, host: target);
     var latency = probeHost == null
         ? await probeTcpLatency(
             '1.1.1.1',

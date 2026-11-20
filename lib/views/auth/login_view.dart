@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/design.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/session_providers.dart';
 import 'splash_view.dart';
@@ -31,10 +32,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
     ref.read(sessionProvider.notifier).clearError();
     if (!(_formKey.currentState?.validate() ?? false)) return;
     HapticFeedback.selectionClick();
-    await ref.read(sessionProvider.notifier).login(
-          email: _email.text,
-          password: _password.text,
-        );
+    await ref
+        .read(sessionProvider.notifier)
+        .login(email: _email.text, password: _password.text);
   }
 
   @override
@@ -70,12 +70,18 @@ class _LoginViewState extends ConsumerState<LoginView> {
           Positioned(
             bottom: -140,
             left: -120,
-            child: _Glow(color: scheme.primary.withValues(alpha: 0.55), size: 360),
+            child: _Glow(
+              color: scheme.primary.withValues(alpha: 0.55),
+              size: 360,
+            ),
           ),
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 32,
+                ),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: 1),
                   duration: const Duration(milliseconds: 650),
@@ -96,7 +102,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         const SizedBox(height: 18),
                         Text(
                           'F1ow',
-                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.4,
                               ),
@@ -105,9 +112,8 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         Text(
                           '登录你的 FlowVPN 账号，选择节点即可使用',
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 26),
                         Card(
@@ -117,23 +123,31 @@ class _LoginViewState extends ConsumerState<LoginView> {
                               child: Form(
                                 key: _formKey,
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     TextFormField(
                                       controller: _email,
                                       enabled: !busy,
                                       keyboardType: TextInputType.emailAddress,
                                       textInputAction: TextInputAction.next,
-                                      autofillHints: const [AutofillHints.username, AutofillHints.email],
+                                      autofillHints: const [
+                                        AutofillHints.username,
+                                        AutofillHints.email,
+                                      ],
                                       decoration: const InputDecoration(
                                         labelText: '邮箱',
                                         hintText: 'name@example.com',
-                                        prefixIcon: Icon(Icons.alternate_email_rounded),
+                                        prefixIcon: Icon(
+                                          Icons.alternate_email_rounded,
+                                        ),
                                       ),
                                       validator: (v) {
                                         final value = v?.trim() ?? '';
                                         if (value.isEmpty) return '请输入账号邮箱';
-                                        if (!value.contains('@')) return '请输入有效的邮箱地址';
+                                        if (!value.contains('@')) {
+                                          return '请输入有效的邮箱地址';
+                                        }
                                         return null;
                                       },
                                     ),
@@ -143,14 +157,21 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                       enabled: !busy,
                                       obscureText: _obscure,
                                       textInputAction: TextInputAction.done,
-                                      autofillHints: const [AutofillHints.password],
-                                      onFieldSubmitted: (_) => busy ? null : _submit(),
+                                      autofillHints: const [
+                                        AutofillHints.password,
+                                      ],
+                                      onFieldSubmitted: (_) =>
+                                          busy ? null : _submit(),
                                       decoration: InputDecoration(
                                         labelText: '密码',
-                                        prefixIcon: const Icon(Icons.lock_outline_rounded),
+                                        prefixIcon: const Icon(
+                                          Icons.lock_outline_rounded,
+                                        ),
                                         suffixIcon: IconButton(
                                           tooltip: _obscure ? '显示密码' : '隐藏密码',
-                                          onPressed: () => setState(() => _obscure = !_obscure),
+                                          onPressed: () => setState(
+                                            () => _obscure = !_obscure,
+                                          ),
                                           icon: Icon(
                                             _obscure
                                                 ? Icons.visibility_outlined
@@ -160,18 +181,28 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                       ),
                                       validator: (v) {
                                         if ((v ?? '').isEmpty) return '请输入密码';
-                                        if ((v ?? '').length <= 5) return '密码至少 6 位';
+                                        if ((v ?? '').length <= 5) {
+                                          return '密码至少 6 位';
+                                        }
                                         return null;
                                       },
                                     ),
                                     AnimatedSize(
-                                      duration: const Duration(milliseconds: 220),
+                                      duration: const Duration(
+                                        milliseconds: 220,
+                                      ),
                                       curve: Curves.easeOutCubic,
                                       child: session.error == null
-                                          ? const SizedBox(width: double.infinity)
+                                          ? const SizedBox(
+                                              width: double.infinity,
+                                            )
                                           : Padding(
-                                              padding: const EdgeInsets.only(top: 14),
-                                              child: _ErrorBanner(message: session.error!),
+                                              padding: const EdgeInsets.only(
+                                                top: 14,
+                                              ),
+                                              child: _ErrorBanner(
+                                                message: session.error!,
+                                              ),
                                             ),
                                     ),
                                     const SizedBox(height: 20),
@@ -180,16 +211,19 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                       child: FilledButton(
                                         onPressed: busy ? null : _submit,
                                         child: AnimatedSwitcher(
-                                          duration: const Duration(milliseconds: 180),
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
                                           child: busy
                                               ? const SizedBox(
                                                   key: ValueKey('loading'),
                                                   width: 20,
                                                   height: 20,
-                                                  child: CircularProgressIndicator(
-                                                    strokeWidth: 2.2,
-                                                    color: Colors.white,
-                                                  ),
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2.2,
+                                                        color: Colors.white,
+                                                      ),
                                                 )
                                               : const Text(
                                                   '登录',
@@ -204,14 +238,22 @@ class _LoginViewState extends ConsumerState<LoginView> {
                                     ),
                                     const SizedBox(height: 12),
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
-                                        Icon(Icons.shield_outlined, size: 14, color: scheme.outline),
+                                        Icon(
+                                          Icons.shield_outlined,
+                                          size: 14,
+                                          color: scheme.outline,
+                                        ),
                                         const SizedBox(width: 6),
                                         Flexible(
                                           child: Text(
                                             '凭据仅保存在本机安全存储，不会写入日志',
-                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
                                                   color: scheme.outline,
                                                 ),
                                           ),
@@ -226,8 +268,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
                         ),
                         const SizedBox(height: 18),
                         Text(
-                          'F1ow · v0.2',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          'F1ow · v${AppInfo.version}',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
                                 color: scheme.outline,
                                 letterSpacing: 0.3,
                               ),
@@ -262,14 +305,17 @@ class _ErrorBanner extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.error_outline_rounded, size: 17, color: scheme.onErrorContainer),
+          Icon(
+            Icons.error_outline_rounded,
+            size: 17,
+            color: scheme.onErrorContainer,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onErrorContainer,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onErrorContainer),
             ),
           ),
         ],
@@ -293,10 +339,7 @@ class _Glow extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: RadialGradient(
-            colors: [
-              color.withValues(alpha: 0.16),
-              color.withValues(alpha: 0),
-            ],
+            colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0)],
           ),
         ),
       ),

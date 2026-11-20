@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.f1pw.slike.app"
+    namespace = "com.f1ow.slike.app"
     compileSdk = 36
 
     compileOptions {
@@ -14,7 +14,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.f1pw.slike.app"
+        applicationId = "com.f1ow.slike.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 26

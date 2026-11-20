@@ -8,9 +8,19 @@ import 'package:material_ui/material_ui.dart';
 /// default to false and the UI must show 「未验证」 honestly.
 enum ProtocolType {
   wireguard('WireGuard', '独立 WireGuard 内核', Icons.shield_moon_outlined, false),
-  openvpn('OpenVPN', 'TCP 1194 · Fort-Funston 证书 + 账号', Icons.vpn_lock_outlined, false),
-  ikev2('IPSec / IKEv2', 'strongSwan · EAP 用户名密码', Icons.lock_outline, false),
-  tlsHttps('TLS HTTPS', 'TLS 443 · HTTP CONNECT 隧道', Icons.http_outlined, false),
+  openvpn(
+    'OpenVPN',
+    'TCP 1194 · Fort-Funston 证书 + 账号',
+    Icons.vpn_lock_outlined,
+    false,
+  ),
+  ikev2('IPSec', 'IKEv2 · strongSwan · 用户名密码', Icons.lock_outline, false),
+  tlsHttps(
+    'TLS HTTPS',
+    'TLS 443 · HTTP CONNECT 隧道',
+    Icons.http_outlined,
+    false,
+  ),
   tlsSmtp('TLS SMTP', 'TLS 465 · 伪 SMTP 隧道', Icons.mail_outline, false),
   ssh('SSH', 'sshj · direct-tcpip 端口转发', Icons.terminal_outlined, false);
 

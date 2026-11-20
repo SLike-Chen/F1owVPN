@@ -1,4 +1,4 @@
-package com.f1pw.slike.app
+package com.f1ow.slike.app
 
 import com.orban.ikev2_vpn.FlutterVpnPlugin
 import io.flutter.embedding.android.FlutterActivity
@@ -15,7 +15,7 @@ class MainActivity : FlutterActivity() {
         flutterEngine.plugins.add(FlutterVpnPlugin())
 
         // WireGuard bridge (GoBackend not wired yet -> answer honestly).
-        MethodChannel(messenger, "com.f1pw.slike.app/wireguard").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.f1ow.slike.app/wireguard").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isSupported" -> result.success(false)
                 "up" -> result.success("unimplemented")
@@ -27,7 +27,7 @@ class MainActivity : FlutterActivity() {
 
         // Legacy stub channel kept for older builds; the real IKEv2 bridge is
         // the vendored strongSwan plugin registered above.
-        MethodChannel(messenger, "com.f1pw.slike.app/ikev2").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.f1ow.slike.app/ikev2").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isSupported" -> result.success(false)
                 "start" -> result.success("unimplemented")
@@ -37,7 +37,7 @@ class MainActivity : FlutterActivity() {
         }
 
         // OpenVPN bridge (ics-openvpn/OpenVPN3 not wired yet -> answer honestly).
-        MethodChannel(messenger, "com.f1pw.slike.app/openvpn").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "com.f1ow.slike.app/openvpn").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isSupported" -> result.success(false)
                 "start" -> result.success("unimplemented")
