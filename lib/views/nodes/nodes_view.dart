@@ -92,7 +92,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                   ),
                   const Spacer(),
                   _RoundIconButton(
-                    tooltip: _probing ? '测速中' : '全部测速',
+                    tooltip: _probing ? '测速中' : '按当前协议端口测速',
                     onPressed: _probing ? null : _probeAll,
                     icon: _probing
                         ? const SizedBox(
@@ -331,7 +331,9 @@ class _NodesViewState extends ConsumerState<NodesView> {
   Future<void> _probeAll() async {
     setState(() => _probing = true);
     try {
-      await ref.read(nodesProvider.notifier).probeAll();
+      final port =
+          latencyPortFor(ref.read(protocolProvider)) ?? 1194;
+      await ref.read(nodesProvider.notifier).probeAll(port: port);
       if (!mounted) return;
       setState(() => _sortByLatency = true);
       ScaffoldMessenger.of(context)
@@ -348,7 +350,8 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 
   Future<void> _probeOne(VpnNode n) async {
-    final ms = await probeTcpLatency(n.host, port: 443);
+    final port = latencyPortFor(ref.read(protocolProvider)) ?? 1194;
+    final ms = await probeTcpLatency(n.host, port: port);
     ref.read(nodesProvider.notifier).updateLatency(n.host, ms);
     if (!mounted) return;
     ScaffoldMessenger.of(context)

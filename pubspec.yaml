@@ -1,7 +1,7 @@
 name: f1ow
 description: "F1ow — independent FlowVPN Android client (FlClash v0.9.3 inspired UI, independent protocol backends)."
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: ^3.14.0
@@ -29,6 +29,9 @@ dependencies:
   pointycastle: ^4.0.0
   crypto: ^3.0.8
   openvpn_flutter: ^2.0.0
+  # NOTE: the strongSwan IKEv2 engine is vendored as the `android/ikev2`
+  # module (native libcharon/libstrongswan + org.strongswan.android bridge)
+  # because AGP 9 cannot apply a Kotlin plugin to a pub-cache module.
 
 dev_dependencies:
   flutter_test:

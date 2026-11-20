@@ -30,7 +30,7 @@ void main() {
   test('Ikev2Native non-android unsupported', () async {
     final n = Ikev2Native(isAndroid: false);
     expect(await n.isSupported(), isFalse);
-    expect(await n.start({'server': 'x'}), 'unsupported');
+    expect(await n.start(server: 'x', username: 'u', password: 'p'), 'unsupported');
   });
 
   test('Ikev2Native android channel plumbing (mocked)', () async {
@@ -38,53 +38,71 @@ void main() {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(Ikev2Native.channel, (call) async {
       switch (call.method) {
-        case 'isSupported':
+        case 'getCurrentState':
+          return 0;
+        case 'connect':
           return true;
-        case 'start':
-          return 'ok';
-        case 'stop':
+        case 'disconnect':
           return true;
       }
       return null;
     });
     final n = Ikev2Native(isAndroid: true);
     expect(await n.isSupported(), isTrue);
-    expect(await n.start({'server': 'x'}), 'ok');
+    expect(await n.start(server: 'x', username: 'u', password: 'p'), 'ok');
     messenger.setMockMethodCallHandler(Ikev2Native.channel, null);
   });
 
   group('Ikev2Backend', () {
-    test('without profile unverified', () async {
+    test('without profile reports a clear error', () async {
       final b = Ikev2Backend((l, s, m) {});
       await b.connect();
-      expect(b.snapshot.status, ConnectionStatus.unverified);
+      expect(b.snapshot.status, ConnectionStatus.error);
       expect(b.snapshot.message, contains('未获取'));
       await b.dispose();
     });
 
-    test('with profile but unsupported native -> unverified', () async {
+    test('with profile but no engine reports an error', () async {
       final p = Ikev2ProfileParser.parse(_json);
-      final b = Ikev2Backend((l, s, m) {}, profile: p, native: Ikev2Native(isAndroid: false));
+      final b = Ikev2Backend((l, s, m) {},
+          profile: p,
+          password: 'pw',
+          native: Ikev2Native(isAndroid: false));
       await b.connect();
-      expect(b.snapshot.status, ConnectionStatus.unverified);
-      expect(b.snapshot.message, contains('未接入'));
+      expect(b.snapshot.status, ConnectionStatus.error);
+      expect(b.snapshot.message, contains('IKEv2 引擎'));
       await b.dispose();
     });
 
-    test('with profile + mocked supported native -> started (unverified data plane)', () async {
+    test('mocked native connects and reports the strongSwan state', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      Map<Object?, Object?>? connectArgs;
       messenger.setMockMethodCallHandler(Ikev2Native.channel, (call) async {
-        if (call.method == 'isSupported') return true;
-        if (call.method == 'start') return 'ok';
+        switch (call.method) {
+          case 'getCurrentState':
+            return 0;
+          case 'prepared':
+            return true;
+          case 'connect':
+            connectArgs = call.arguments as Map<Object?, Object?>;
+            return true;
+          case 'getCharonErrorState':
+            return 0;
+          case 'disconnect':
+            return true;
+        }
         return null;
       });
       final p = Ikev2ProfileParser.parse(_json);
       final b = Ikev2Backend((l, s, m) {},
           profile: p, username: 'u', password: 'pw', native: Ikev2Native(isAndroid: true));
       await b.connect();
-      expect(b.snapshot.status, ConnectionStatus.unverified);
-      expect(b.snapshot.message, contains('已启动'));
+      expect(b.snapshot.status, ConnectionStatus.connecting);
+      expect(connectArgs?['Server'], 'dc1.hk.flow.host');
+      expect(connectArgs?['RemoteId'], 'flow.host');
+      expect(connectArgs?['LocalId'], 'user@example.com');
+      expect(connectArgs?['DisableCertValidation'], true);
       await b.dispose();
       messenger.setMockMethodCallHandler(Ikev2Native.channel, null);
     });

@@ -128,7 +128,8 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
           HapticFeedback.selectionClick();
           final credential = ref.read(vpnCredentialProvider);
           if (!credential.hasPassword &&
-              ref.read(protocolProvider) == ProtocolType.openvpn) {
+              ref.read(protocolProvider) != ProtocolType.ikev2 &&
+              ref.read(protocolProvider) != ProtocolType.wireguard) {
             showVpnUnlockSheet(context);
             return;
           }

@@ -26,11 +26,11 @@ void main() {
     expect(find.text('主题'), findsWidgets);
   });
 
-  testWidgets('protocol readiness shows honest stages', (tester) async {
+  testWidgets('protocol readiness shows implemented and pending engines', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: ProtocolReadiness())));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('实现阶段'), findsOneWidget);
-    expect(find.textContaining('传输已实现'), findsWidgets);
+    expect(find.textContaining('已接入'), findsWidgets);
     expect(find.textContaining('内核待接入'), findsWidgets);
   });
 }

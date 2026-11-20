@@ -16,6 +16,8 @@ import '../services/network_probe.dart';
 import '../services/log_redaction.dart';
 import '../services/speed_meter.dart';
 import '../services/storage_service.dart';
+import '../services/flow_api.dart';
+import '../services/ikev2_profile_parser.dart';
 import 'traffic_providers.dart';
 
 final storageServiceProvider = Provider<StorageService>((ref) => StorageService());
@@ -150,8 +152,17 @@ final protocolProvider = NotifierProvider<ProtocolController, ProtocolType>(Prot
 
 class ProtocolController extends Notifier<ProtocolType> {
   @override
-  ProtocolType build() => ProtocolType.openvpn;
-  void set(ProtocolType p) => state = p;
+  // TLS on 443 is the transport that survives networks blocking TCP 1194,
+  // so it is the safest default. Everything is still OpenVPN underneath.
+  ProtocolType build() => ProtocolType.tlsHttps;
+
+  void set(ProtocolType p) {
+    if (state == p) return;
+    state = p;
+    // Tear the previous engine down so the next tap starts cleanly instead of
+    // talking to a backend that belongs to the protocol we just left.
+    unawaited(ref.read(connectionProvider.notifier).handleProtocolChanged(p));
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -229,10 +240,10 @@ class NodesController extends Notifier<List<VpnNode>> {
     ref.read(selectedNodeProvider.notifier).select(match ?? nodes.first);
   }
 
-  Future<void> probeAll() async {
+  Future<void> probeAll({int port = 1194}) async {
     final current = List<VpnNode>.of(state);
     for (var i = 0; i < current.length; i++) {
-      final ms = await probeTcpLatency(current[i].host, port: 443);
+      final ms = await probeTcpLatency(current[i].host, port: port);
       current[i] = current[i].copyWith(latencyMs: ms ?? -1);
     }
     state = current;
@@ -271,6 +282,19 @@ class SelectedNodeController extends Notifier<VpnNode?> {
 final connectionProvider =
     NotifierProvider<ConnectionController, ConnectionSnapshot>(ConnectionController.new);
 
+/// TCP port that decides whether a node is usable for this protocol.
+/// IKEv2 (UDP 500/4500) and WireGuard (UDP) cannot be probed with a TCP connect.
+int? latencyPortFor(ProtocolType protocol) => switch (protocol) {
+      ProtocolType.openvpn => 1194,
+      // IKEv2 itself is UDP 500/4500; TCP 443 is the reachability proxy the
+      // official client also uses for its server-latency probe.
+      ProtocolType.ikev2 => 443,
+      ProtocolType.tlsHttps => 443,
+      ProtocolType.tlsSmtp => 465,
+      ProtocolType.ssh => 2222,
+      _ => null,
+    };
+
 class ConnectionController extends Notifier<ConnectionSnapshot> {
   TunnelBackend? _backend;
   StreamSubscription<ConnectionSnapshot>? _sub;
@@ -303,7 +327,8 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
 
   Future<void> connect() async {
     final proto = ref.read(protocolProvider);
-    final node = ref.read(selectedNodeProvider);
+    var node = ref.read(selectedNodeProvider);
+    node = await _reachableNode(proto, node);
     final cfg = ref.read(configsProvider.notifier).firstOkFor(proto);
     final fallbackHost = cfg?.openVpn?.primaryRemote?.host ??
         cfg?.ikev2?.gateway ??
@@ -317,7 +342,8 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
       return;
     }
     await _sub?.cancel();
-    await _backend?.dispose();
+    _sub = null;
+    await _releaseBackend();
     _statTimer?.cancel();
     _meter = null;
     final storage = ref.read(storageServiceProvider);
@@ -325,6 +351,7 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     String? password;
     String? vpnPassword;
     String? tlsHost;
+    String? tlsSni;
     int? sshPort;
     int? sshTargetPort;
     try {
@@ -333,6 +360,8 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
       vpnPassword = await storage.readVpnPassword();
       final th = await storage.readPref(StorageService.kTlsTunnelHost);
       if (th != null && th.trim().isNotEmpty) tlsHost = th.trim();
+      final sni = await storage.readPref(StorageService.kTlsTunnelSni);
+      if (sni != null && sni.trim().isNotEmpty) tlsSni = sni.trim();
       sshPort = int.tryParse(await storage.readPref(StorageService.kSshPort) ?? '');
       sshTargetPort = int.tryParse(await storage.readPref(StorageService.kSshTargetPort) ?? '');
     } catch (_) {
@@ -346,6 +375,24 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
       ovpn = cfg.openVpn;
       ikev2 = cfg.ikev2;
     }
+    // IKEv2 profiles are issued per node by ss.php; fetch one when the user
+    // did not import a static profile of their own.
+    if (proto == ProtocolType.ikev2 && ikev2 == null && node != null) {
+      final api = FlowApiClient();
+      try {
+        final raw = await api.fetchIkev2Profile(
+          serverName: node.name,
+          host: node.host,
+          username: username ?? '',
+        );
+        ikev2 = Ikev2ProfileParser.parse(raw);
+        _sink(LogLevel.info, proto.label, '已获取 ${node.name} 的 IKEv2 配置（${ikev2.serverIdentity}）');
+      } catch (e) {
+        _sink(LogLevel.warning, proto.label, 'IKEv2 配置下发失败：${redactLogMessage('$e')}');
+      } finally {
+        api.close();
+      }
+    }
     final backend = createBackend(proto, _sink,
         host: host,
         username: username,
@@ -355,6 +402,7 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
         openVpn: ovpn,
         ikev2: ikev2,
         tlsHost: tlsHost,
+        tlsSni: tlsSni,
         sshPort: sshPort,
         sshTargetPort: sshTargetPort);
     _backend = backend;
@@ -398,7 +446,9 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
   }
 
   Future<void> disconnect() async {
-    await _backend?.disconnect();
+    try {
+      await _backend?.disconnect().timeout(const Duration(seconds: 6));
+    } catch (_) {}
     _statTimer?.cancel();
     _statTimer = null;
     _meter = null;
@@ -409,6 +459,39 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
           totalDownloadBytes: state.totalDownloadBytes,
         );
     state = _backend?.snapshot ?? ConnectionSnapshot.idle;
+    if (state.status == ConnectionStatus.error) {
+      // A failed engine keeps its error snapshot; leaving it on screen makes
+      // the next tap look like a no-op, so fall back to a neutral state.
+      state = state.copyWith(
+        status: ConnectionStatus.disconnected,
+        message: '',
+      );
+    }
+  }
+
+  /// Stops and disposes the current engine, tolerating a wedged native layer.
+  Future<void> _releaseBackend() async {
+    final old = _backend;
+    _backend = null;
+    if (old == null) return;
+    try {
+      await old.disconnect().timeout(const Duration(seconds: 4));
+    } catch (_) {}
+    try {
+      await old.dispose().timeout(const Duration(seconds: 4));
+    } catch (_) {}
+  }
+
+  /// Called when the user picks another protocol. Keeps the node selection and
+  /// logs, but drops the previous tunnel and any stale error card.
+  Future<void> handleProtocolChanged(ProtocolType next) async {
+    _statTimer?.cancel();
+    _statTimer = null;
+    _meter = null;
+    await _sub?.cancel();
+    _sub = null;
+    await _releaseBackend();
+    state = ConnectionSnapshot.idle.copyWith(protocol: next.label);
   }
 
   Future<int?> measureSelected() async {
@@ -417,5 +500,34 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     final ms = await probeTcpLatency(node.host, port: 443);
     ref.read(nodesProvider.notifier).updateLatency(node.host, ms);
     return ms;
+  }
+
+  /// Before starting the engine, hop to a node that actually accepts the
+  /// protocol's TCP port. The 1194 port is blocked on many networks while 443
+  /// stays open, which is exactly why the official app ships TLS transports.
+  Future<VpnNode?> _reachableNode(ProtocolType proto, VpnNode? preferred) async {
+    final port = latencyPortFor(proto);
+    if (port == null || preferred == null) return preferred;
+    if (await probeTcpLatency(preferred.host, port: port) != null) {
+      return preferred;
+    }
+    final candidates = ref
+        .read(nodesProvider)
+        .where((n) => n.host != preferred.host)
+        .toList()
+      ..sort((a, b) =>
+          (a.latencyMs ?? 9999).compareTo(b.latencyMs ?? 9999));
+    for (final candidate in candidates.take(4)) {
+      if (await probeTcpLatency(candidate.host, port: port) != null) {
+        ref.read(selectedNodeProvider.notifier).select(candidate);
+        _sink(
+          LogLevel.warning,
+          proto.label,
+          '${preferred.name} 的 $port 端口不可达，已自动切换到 ${candidate.name}',
+        );
+        return candidate;
+      }
+    }
+    return preferred;
   }
 }

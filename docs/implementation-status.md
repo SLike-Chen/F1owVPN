@@ -7,11 +7,20 @@
 | 协议 | 参数解析/构建 | 传输/适配 | 原生内核 + TUN | 真实连通 |
 |---|---|---|---|---|
 | WireGuard | ✅ .conf 解析 + toConf/toUapi | ✅ MethodChannel 桥（Kotlin 诚实桩） | ⛔ 待接入（GoBackend） | 未验证 |
-| OpenVPN | ✅ .ovpn 解析 + 官方模板构建 | ✅ `openvpn_flutter` 2.0.0（ics-openvpn） | ✅ Android VpnService + tun0 | ✅ 日本 `dc1.jp` 实测连通，出口 `103.200.30.30` |
-| IKEv2 / IPSec | ✅ ss.php profile 解析 + charon/系统 Profile 映射 | ✅ MethodChannel 桥（Kotlin 诚实桩） | ⛔ 待接入（系统 Ikev2VpnProfile / strongSwan） | 未验证 |
-| TLS HTTPS | – | ✅ 外层 TLS443 + HTTP CONNECT（回环测试通过） | ⛔ 待接入（OpenVPN + TUN） | 未验证 |
-| TLS SMTP | – | ✅ 外层 TLS465 + 伪 SMTP（回环测试通过） | ⛔ 待接入（OpenVPN + TUN） | 未验证 |
-| SSH | – | ✅ dartssh2 direct-tcpip → 127.0.0.1:1194 | ⛔ 待接入（TUN） | 未验证 |
+| OpenVPN | ✅ .ovpn 解析 + 官方模板构建 | ✅ `openvpn_flutter` 2.0.0（ics-openvpn） | ✅ Android VpnService + tun0，App 自身流量 `bypassPackages` 防环路 | ✅ 端口 1194 在部分网络被封锁；可达节点实测连通 |
+| IKEv2 / IPSec | ✅ ss.php profile 解析（type/remote.id/eap_id） | ✅ 内置 strongSwan 6.0.3（`android/ikev2`）+ 自建 JNI 通道 | ✅ `CharonVpnService` + VpnStateService + 流量统计 | ⚠️ 协商可到 IKE_AUTH，但服务端 **不带证书**（`remote.cert` 未下发），charon 报 `no trusted RSA public key found for 'flow.host'` → 需服务端补发证书或 CA |
+| TLS HTTPS | – | ✅ 外层 TLS443 + HTTP CONNECT（SNI 可配） | ✅ 内层 OpenVPN + TUN | ✅ 香港 2 实测连通，出口 `CF-RAY: ...-HKG` |
+| TLS SMTP | – | ✅ 外层 TLS465 + 伪 SMTP（SNI 可配） | ✅ 内层 OpenVPN + TUN | ✅ 日本 91 实测连通，出口 `CF-RAY: ...-NRT` |
+| SSH | – | ✅ dartssh2 direct-tcpip → 127.0.0.1:1194 | ✅ 内层 OpenVPN + TUN | ✅ 日本 91 实测连通，出口 `CF-RAY: ...-NRT` |
+
+## 1.0 / 0.3 连接问题根因（已修复）
+
+| 现象 | 根因 | 处理 |
+|---|---|---|
+| 显示「已连接」但打不开网页 | 外层 TLS/SSH socket 属于 App 自己，OpenVPN 建立默认路由后把它也卷进隧道，形成环路 | OpenVPN 连接时传 `bypassPackages: [com.f1pw.slike.app]` |
+| 只有日本 91「能连」 | 用户网络封锁 TCP 1194，其他节点 OpenVPN 直连握手不成功；官方因此另开 TLS/SSH 外层 | 默认协议改为 TLS HTTPS（443），连接前按协议端口探活并自动换节点 |
+| 选完协议点「连接」没反应 | 上一协议失败后 backend 停留在 error，协议切换未清理旧引擎 | 切换协议时 `handleProtocolChanged()` 释放旧 backend 并回到 idle |
+| 测速后要一个个翻 | 缺少排序 | 节点页测速后按延迟排序 |
 
 ## 账号与凭据链路
 

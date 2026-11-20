@@ -13,7 +13,7 @@ abstract final class AppRadius {
 }
 
 abstract final class AppInfo {
-  static const String version = '0.2';
+  static const String version = '0.3';
 }
 
 abstract final class AppSpace {

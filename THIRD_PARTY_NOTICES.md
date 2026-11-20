@@ -25,12 +25,13 @@
 |---|---|---|---|
 | openvpn_flutter | 2.0.0 | **GPL-3.0** | 分发须提供对应源码/书面要约；关于页声明 |
 | ics-openvpn（随 openvpn_flutter 引入） | 2.7.x | **GPL-2.0** | 同上；分发 APK 时须一并履行 GPL 义务 |
-| strongSwan（IKEv2/IPSec） | 系统/AAR | **GPLv2**（strongSwan） | 同上 |
+| strongSwan（IKEv2/IPSec，`android/ikev2` 内置源码 + `libcharon.so`/`libstrongswan.so`/`libandroidbridge.so`） | 6.0.3 | **GPLv2** | 同上；`android/ikev2/LICENSE` 保留原始许可证全文 |
+| com.orban.ikev2_vpn 桥接（`android/app/src/main/kotlin/com/orban/ikev2_vpn`） | — | **LGPL-2.1+** | 保留版权头与许可证声明 |
 | WireGuard Android Tunnel | `com.wireguard.android:tunnel:1.0.20260102` | MIT / Apache-2.0 | 保留版权与许可声明 |
 | sshj | 0.40.0 | Apache-2.0 | 保留 NOTICE |
 | hev-socks5-tunnel | — | MIT | 保留声明 |
 
-> 注意：不能因为第三方库“作为依赖引入”就认为无许可证义务。OpenVPN 引擎（openvpn_flutter + ics-openvpn）为 GPL，**公开分发 APK 时必须同时提供对应源码或书面要约**（本仓库即为对应源码）。若只在本机自用，则不分发、不触发对外提供义务。
+> 注意：不能因为第三方库“作为依赖引入”就认为无许可证义务。OpenVPN 引擎（openvpn_flutter + ics-openvpn）与 strongSwan 均为 GPL，**公开分发 APK 时必须同时提供对应源码或书面要约**（本仓库即为对应源码，strongSwan 源码在 `android/ikev2/`，预编译 `.so` 在 `android/ikev2/src/main/libs/`）。若只在本机自用，则不分发、不触发对外提供义务。
 
 ## 协议素材
 

@@ -291,7 +291,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             ),
             _section('协议状态'),
             AppGroup(
-              footer: '只有 OpenVPN 具备完整的隧道数据面；其余协议目前只完成传输层或仍待接入。',
+              footer:
+                  'OpenVPN、TLS HTTPS、TLS SMTP、SSH 共用同一套 OpenVPN 数据面；IPSec / IKEv2 使用内置 strongSwan。',
               children: [
                 for (final p in ProtocolType.values)
                   _ProtocolRow(protocol: p),
@@ -539,11 +540,12 @@ class _ProtocolRow extends StatelessWidget {
   final ProtocolType protocol;
 
   ({String label, Color color}) get _status => switch (protocol) {
-        ProtocolType.openvpn => (label: '可用', color: AppColors.connected),
+        ProtocolType.openvpn ||
+        ProtocolType.ikev2 ||
         ProtocolType.tlsHttps ||
         ProtocolType.tlsSmtp ||
         ProtocolType.ssh =>
-          (label: '仅传输层', color: AppColors.warning),
+          (label: '可用', color: AppColors.connected),
         _ => (label: '未接入', color: AppColors.danger),
       };
 

@@ -71,7 +71,7 @@ void main() {
     expect(snap.message, contains('未接入'));
   });
 
-  test('IKEv2 json config flows into backend; unsupported native -> unverified', () async {
+  test('IKEv2 json config flows into backend and fails clearly without credentials', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     container.read(protocolProvider.notifier).set(ProtocolType.ikev2);
@@ -80,7 +80,7 @@ void main() {
         AppConfig(name: 'i', protocol: ProtocolType.ikev2, detail: 'x', ok: true, ikev2: p));
     await container.read(connectionProvider.notifier).connect();
     final snap = container.read(connectionProvider);
-    expect(snap.status, ConnectionStatus.unverified);
-    expect(snap.message, contains('未接入'));
+    expect(snap.status, ConnectionStatus.error);
+    expect(snap.message, contains('连接密码'));
   });
 }

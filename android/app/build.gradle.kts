@@ -23,10 +23,8 @@ android {
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
-        // Release stays at 1; local debug installs can step over an older
-        // release without uninstalling (which would drop the login session).
-        versionCode = System.getenv("F1OW_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("F1OW_VERSION_NAME") ?: "0.1"
+        versionCode = System.getenv("F1OW_VERSION_CODE")?.toIntOrNull() ?: 3
+        versionName = System.getenv("F1OW_VERSION_NAME") ?: "0.3"
     }
 
     buildTypes {
@@ -56,4 +54,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Bundled strongSwan engine for IPSec / IKEv2 (same charon build the
+    // official FlowVPN app ships). Vendored because AGP 9 refuses to apply a
+    // Kotlin plugin to a module living outside the project root.
+    api(project(":ikev2"))
 }

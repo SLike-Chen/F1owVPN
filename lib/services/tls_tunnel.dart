@@ -27,7 +27,8 @@ class TlsTunnelProxy {
   final TlsTunnelMode mode;
 
   /// Requested SNI. dart:io derives SNI from the connect host; a differing SNI
-  /// must be handled by the native layer in a later milestone.
+  /// is applied by upgrading a plain TCP socket with [SecureSocket.secure],
+  /// which is what the official client does (`tlsTunnelSni`).
   final String? sniHost;
   final bool trustAll;
   final Duration connectTimeout;
@@ -56,22 +57,27 @@ class TlsTunnelProxy {
 
   Future<void> _accept(Socket client) async {
     _active.add(client);
+    Socket? raw;
     SecureSocket? ssl;
     try {
       onState?.call('TLS_TUNNEL_CONNECTING');
-      ssl = await SecureSocket.connect(
-        host,
-        port,
-        timeout: connectTimeout,
+      raw = await Socket.connect(host, port, timeout: connectTimeout);
+      ssl = await SecureSocket.secure(
+        raw,
+        host: (sniHost == null || sniHost!.trim().isEmpty) ? host : sniHost!.trim(),
         onBadCertificate: trustAll ? (_) => true : null,
       );
+      raw = null;
       _active.add(ssl);
       await _TlsTunnelSession(client, ssl, mode, onState, (n) => _upBytes += n, (n) => _downBytes += n).run();
-    } catch (_) {
-      // failed tunnel: just tear the local socket down
+    } catch (e) {
+      onState?.call('TLS_TUNNEL_ERROR');
     } finally {
       try {
         ssl?.destroy();
+      } catch (_) {}
+      try {
+        raw?.destroy();
       } catch (_) {}
       try {
         client.destroy();

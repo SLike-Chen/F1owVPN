@@ -4,7 +4,40 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:f1ow/backends/protocol_backends.dart';
+import 'package:f1ow/backends/tunnel_backend.dart';
 import 'package:f1ow/models/connection_state.dart';
+import 'package:f1ow/models/protocol_type.dart';
+
+/// Stand-in for the native OpenVPN engine: reports a connected tunnel so the
+/// outer-transport wiring (listen -> forward -> status) can be tested anywhere.
+class _FakeInner extends BaseBackend {
+  _FakeInner(LogSink log) : super(ProtocolType.openvpn, log);
+
+  bool disposed = false;
+
+  @override
+  String get unimplementedReason => '';
+
+  @override
+  Future<void> connect() async {
+    emit(snapshot.copyWith(
+      status: ConnectionStatus.connected,
+      message: 'inner tunnel up',
+      protocol: type.label,
+    ));
+  }
+
+  @override
+  Future<void> disconnect() async {
+    emit(ConnectionSnapshot.idle.copyWith(protocol: type.label));
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
+    await super.dispose();
+  }
+}
 
 SecurityContext _ctx() => SecurityContext()
   ..useCertificateChain('test/fixtures/test_cert.pem')
@@ -85,24 +118,39 @@ Future<void> _smtpHandler(SecureSocket s) async {
 void _noop(Object? a, Object? b, Object? c) {}
 
 void main() {
-  test('TlsHttpsBackend establishes outer TLS transport (unverified data plane)', () async {
+  test('TlsHttpsBackend establishes outer TLS transport and starts the inner tunnel', () async {
     final server = await _server(_httpHandler);
-    final backend = TlsHttpsBackend(_noop, host: '127.0.0.1', port: server.port);
+    final inner = <_FakeInner>[];
+    final backend = TlsHttpsBackend(
+      _noop,
+      host: '127.0.0.1',
+      port: server.port,
+      innerFactory: () {
+        final vpn = _FakeInner(_noop);
+        inner.add(vpn);
+        return vpn;
+      },
+    );
     await backend.connect();
-    expect(backend.snapshot.status, ConnectionStatus.unverified);
-    expect(backend.snapshot.message, contains('已建立'));
-    expect(backend.snapshot.message, contains('未验证'));
+    expect(backend.snapshot.status, ConnectionStatus.connected);
+    expect(inner, hasLength(1));
+    expect(backend.snapshot.protocol, 'TLS HTTPS');
     await backend.disconnect();
+    expect(inner.single.disposed, isTrue);
     await backend.dispose();
     await server.close();
   }, timeout: const Timeout(Duration(seconds: 30)));
 
   test('TlsSmtpBackend establishes outer TLS/SMTP transport', () async {
     final server = await _server(_smtpHandler);
-    final backend = TlsSmtpBackend(_noop, host: '127.0.0.1', port: server.port);
+    final backend = TlsSmtpBackend(
+      _noop,
+      host: '127.0.0.1',
+      port: server.port,
+      innerFactory: () => _FakeInner(_noop),
+    );
     await backend.connect();
-    expect(backend.snapshot.status, ConnectionStatus.unverified);
-    expect(backend.snapshot.message, contains('已建立'));
+    expect(backend.snapshot.status, ConnectionStatus.connected);
     await backend.disconnect();
     await backend.dispose();
     await server.close();
