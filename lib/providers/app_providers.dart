@@ -153,6 +153,85 @@ class FavoritesController extends Notifier<Set<String>> {
 }
 
 // ----------------------------------------------------------------------------
+// Latency-test scope (settings) and user-defined node order (drag to sort).
+// ----------------------------------------------------------------------------
+enum ProbeScope { all, favorites }
+
+final probeScopeProvider = NotifierProvider<ProbeScopeController, ProbeScope>(
+  ProbeScopeController.new,
+);
+
+class ProbeScopeController extends Notifier<ProbeScope> {
+  @override
+  ProbeScope build() {
+    unawaited(_load());
+    return ProbeScope.all;
+  }
+
+  Future<void> _load() async {
+    try {
+      final raw = await ref
+          .read(storageServiceProvider)
+          .readPref(StorageService.kProbeScope);
+      if (raw == ProbeScope.favorites.name) state = ProbeScope.favorites;
+    } catch (_) {}
+  }
+
+  void set(ProbeScope scope) {
+    state = scope;
+    unawaited(
+      ref
+          .read(storageServiceProvider)
+          .savePref(StorageService.kProbeScope, scope.name),
+    );
+  }
+}
+
+/// Hosts in the order the user dragged them into. Hosts not listed keep the
+/// server order after the listed ones.
+final nodeOrderProvider = NotifierProvider<NodeOrderController, List<String>>(
+  NodeOrderController.new,
+);
+
+class NodeOrderController extends Notifier<List<String>> {
+  @override
+  List<String> build() {
+    unawaited(_load());
+    return const <String>[];
+  }
+
+  Future<void> _load() async {
+    try {
+      final raw = await ref
+          .read(storageServiceProvider)
+          .readPref(StorageService.kNodeOrder);
+      if (raw == null || raw.trim().isEmpty) return;
+      state = raw
+          .split('\n')
+          .map((l) => l.trim())
+          .where((l) => l.isNotEmpty)
+          .toList();
+    } catch (_) {}
+  }
+
+  /// [visibleHosts] is the group currently on screen in display order; the
+  /// dragged host is moved from [oldIndex] to [newIndex] (already adjusted\n  /// for the removal, as given by onReorderItem) within it.
+  void move(List<String> visibleHosts, int oldIndex, int newIndex) {
+    final list = [...visibleHosts];
+    final item = list.removeAt(oldIndex);
+    list.insert(newIndex, item);
+    // Keep other hosts' relative order: put this group first, rest after.
+    final rest = state.where((h) => !list.contains(h));
+    state = [...list, ...rest];
+    unawaited(
+      ref
+          .read(storageServiceProvider)
+          .savePref(StorageService.kNodeOrder, state.join('\n')),
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
 // Protocol + nodes
 // ----------------------------------------------------------------------------
 final protocolProvider = NotifierProvider<ProtocolController, ProtocolType>(
@@ -253,13 +332,16 @@ class NodesController extends Notifier<List<VpnNode>> {
     ref.read(selectedNodeProvider.notifier).select(match ?? nodes.first);
   }
 
-  Future<void> probeAll({int port = 1194}) async {
-    final current = List<VpnNode>.of(state);
-    for (var i = 0; i < current.length; i++) {
-      final ms = await probeTcpLatency(current[i].host, port: port);
-      current[i] = current[i].copyWith(latencyMs: ms ?? -1);
+  /// Probes every node, or only [onlyHosts] when given (favourites scope).
+  Future<void> probeAll({int port = 1194, Set<String>? onlyHosts}) async {
+    final hosts = [
+      for (final n in state)
+        if (onlyHosts == null || onlyHosts.contains(n.host)) n.host,
+    ];
+    for (final host in hosts) {
+      final ms = await probeTcpLatency(host, port: port);
+      updateLatency(host, ms);
     }
-    state = current;
   }
 
   void updateLatency(String host, int? ms) {
@@ -565,33 +647,22 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     return ms;
   }
 
-  /// Before starting the engine, hop to a node that actually accepts the
-  /// protocol's TCP port. The 1194 port is blocked on many networks while 443
-  /// stays open, which is exactly why the official app ships TLS transports.
+  /// Never swaps the node the user picked. If the protocol's TCP port looks
+  /// closed we only log a warning and still try the chosen node, so a failure
+  /// is reported honestly instead of silently connecting somewhere else.
   Future<VpnNode?> _reachableNode(
     ProtocolType proto,
     VpnNode? preferred,
   ) async {
     final port = latencyPortFor(proto);
     if (port == null || preferred == null) return preferred;
-    if (await probeTcpLatency(preferred.host, port: port) != null) {
-      return preferred;
-    }
-    final candidates =
-        ref.read(nodesProvider).where((n) => n.host != preferred.host).toList()
-          ..sort(
-            (a, b) => (a.latencyMs ?? 9999).compareTo(b.latencyMs ?? 9999),
-          );
-    for (final candidate in candidates.take(4)) {
-      if (await probeTcpLatency(candidate.host, port: port) != null) {
-        ref.read(selectedNodeProvider.notifier).select(candidate);
-        _sink(
-          LogLevel.warning,
-          proto.label,
-          '${preferred.name} 的 $port 端口不可达，已自动切换到 ${candidate.name}',
-        );
-        return candidate;
-      }
+    if (await probeTcpLatency(preferred.host, port: port) == null) {
+      _sink(
+        LogLevel.warning,
+        proto.label,
+        '${preferred.name} 的 $port 端口探测未通，仍将按你的选择尝试连接；'
+        '如连不上，可手动换节点或协议',
+      );
     }
     return preferred;
   }

@@ -25,6 +25,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
   String _query = '';
   bool _probing = false;
   bool _sortByLatency = false;
+  final Set<String> _probingHosts = {};
 
   @override
   void dispose() {
@@ -61,6 +62,22 @@ class _NodesViewState extends ConsumerState<NodesView> {
     if (_sortByLatency) {
       pinned.sort(_comparator);
       others.sort(_comparator);
+    } else {
+      final order = ref.watch(nodeOrderProvider);
+      if (order.isNotEmpty) {
+        final rank = {for (var i = 0; i < order.length; i++) order[i]: i};
+        int byUser(VpnNode a, VpnNode b) =>
+            (rank[a.host] ?? 1 << 20).compareTo(rank[b.host] ?? 1 << 20);
+        // List.sort is not stable; decorate with the server index first.
+        final base = {for (var i = 0; i < nodes.length; i++) nodes[i].host: i};
+        int cmp(VpnNode a, VpnNode b) {
+          final r = byUser(a, b);
+          return r != 0 ? r : base[a.host]!.compareTo(base[b.host]!);
+        }
+
+        pinned.sort(cmp);
+        others.sort(cmp);
+      }
     }
     final favoriteCount = nodes.where(isFavorite).length;
 
@@ -79,8 +96,8 @@ class _NodesViewState extends ConsumerState<NodesView> {
                     style: TextStyle(
                       fontSize: 30,
                       height: 1.1,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.6,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.8,
                       color: scheme.onSurface,
                     ),
                   ),
@@ -120,8 +137,8 @@ class _NodesViewState extends ConsumerState<NodesView> {
                 children: [
                   Text(
                     favoriteCount > 0
-                        ? '$favoriteCount 个收藏 · 长按节点测速'
-                        : '长按节点测速 · 长按国旗收藏地区',
+                        ? '$favoriteCount 个收藏 · 点延迟测速 · 长按拖动排序'
+                        : '点延迟测速 · 长按拖动排序 · 长按国旗收藏地区',
                     style: TextStyle(
                       fontSize: 12,
                       color: scheme.onSurfaceVariant,
@@ -226,16 +243,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                             AppGroup(
                               header: '收藏',
                               children: [
-                                for (final n in pinned)
-                                  _NodeRow(
-                                    node: n,
-                                    selected: n.host == selected?.host,
-                                    favorite: true,
-                                    onTap: () => _select(n),
-                                    onToggleFavorite: () => _toggleNodeFav(n),
-                                    onToggleCountry: () => _toggleCountryFav(n),
-                                    onProbe: () => _probeOne(n),
-                                  ),
+                                _reorderable(pinned, selected, true),
                               ],
                             ),
                             const SizedBox(height: 18),
@@ -243,16 +251,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                           AppGroup(
                             header: pinned.isEmpty ? null : '其他节点',
                             children: [
-                              for (final n in others)
-                                _NodeRow(
-                                  node: n,
-                                  selected: n.host == selected?.host,
-                                  favorite: false,
-                                  onTap: () => _select(n),
-                                  onToggleFavorite: () => _toggleNodeFav(n),
-                                  onToggleCountry: () => _toggleCountryFav(n),
-                                  onProbe: () => _probeOne(n),
-                                ),
+                              _reorderable(others, selected, false),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -263,6 +262,49 @@ class _NodesViewState extends ConsumerState<NodesView> {
           ],
         ),
       ),
+    );
+  }
+
+  /// One card's worth of rows, long-press-drag to reorder. A row's own divider
+  /// is drawn inside the row so it travels with it while dragging.
+  Widget _reorderable(List<VpnNode> list, VpnNode? selected, bool favorite) {
+    return ReorderableListView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      padding: EdgeInsets.zero,
+      proxyDecorator: (child, index, animation) => Material(
+        elevation: 6,
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        child: child,
+      ),
+      onReorderStart: (_) => HapticFeedback.mediumImpact(),
+      onReorderItem: (oldIndex, newIndex) {
+        HapticFeedback.selectionClick();
+        ref
+            .read(nodeOrderProvider.notifier)
+            .move([for (final n in list) n.host], oldIndex, newIndex);
+        if (_sortByLatency) setState(() => _sortByLatency = false);
+      },
+      children: [
+        for (var i = 0; i < list.length; i++)
+          ReorderableDelayedDragStartListener(
+            key: ValueKey(list[i].host),
+            index: i,
+            child: _NodeRow(
+              node: list[i],
+              selected: list[i].host == selected?.host,
+              favorite: favorite,
+              probing: _probingHosts.contains(list[i].host),
+              showDivider: i != list.length - 1,
+              onTap: () => _select(list[i]),
+              onToggleFavorite: () => _toggleNodeFav(list[i]),
+              onToggleCountry: () => _toggleCountryFav(list[i]),
+              onProbe: () => _probeOne(list[i]),
+            ),
+          ),
+      ],
     );
   }
 
@@ -343,18 +385,41 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 
   Future<void> _probeAll() async {
+    final scope = ref.read(probeScopeProvider);
+    Set<String>? only;
+    if (scope == ProbeScope.favorites) {
+      final favs = ref.read(favoritesProvider);
+      only = {
+        for (final n in ref.read(nodesProvider))
+          if (favs.contains('n:${n.host}') || favs.contains('c:${n.country}'))
+            n.host,
+      };
+      if (only.isEmpty) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('测速范围为“仅收藏”，但还没有收藏节点'),
+              duration: Duration(milliseconds: 1800),
+            ),
+          );
+        return;
+      }
+    }
     setState(() => _probing = true);
     try {
       final port = latencyPortFor(ref.read(protocolProvider)) ?? 1194;
-      await ref.read(nodesProvider.notifier).probeAll(port: port);
+      await ref
+          .read(nodesProvider.notifier)
+          .probeAll(port: port, onlyHosts: only);
       if (!mounted) return;
       setState(() => _sortByLatency = true);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text('测速完成，已按延迟排序'),
-            duration: Duration(milliseconds: 1400),
+          SnackBar(
+            content: Text(only == null ? '测速完成，已按延迟排序' : '收藏节点测速完成，已按延迟排序'),
+            duration: const Duration(milliseconds: 1400),
           ),
         );
     } finally {
@@ -363,22 +428,16 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 
   Future<void> _probeOne(VpnNode n) async {
-    final port = latencyPortFor(ref.read(protocolProvider)) ?? 1194;
-    final ms = await probeTcpLatency(n.host, port: port);
-    ref.read(nodesProvider.notifier).updateLatency(n.host, ms);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            ms == null
-                ? '${localizedNodeName(n)}: 无响应'
-                : '${localizedNodeName(n)}: $ms ms',
-          ),
-          duration: const Duration(milliseconds: 1400),
-        ),
-      );
+    if (_probingHosts.contains(n.host)) return;
+    HapticFeedback.selectionClick();
+    setState(() => _probingHosts.add(n.host));
+    try {
+      final port = latencyPortFor(ref.read(protocolProvider)) ?? 1194;
+      final ms = await probeTcpLatency(n.host, port: port);
+      ref.read(nodesProvider.notifier).updateLatency(n.host, ms);
+    } finally {
+      if (mounted) setState(() => _probingHosts.remove(n.host));
+    }
   }
 }
 
@@ -430,11 +489,15 @@ class _NodeRow extends StatelessWidget {
     required this.onToggleFavorite,
     required this.onToggleCountry,
     required this.onProbe,
+    this.probing = false,
+    this.showDivider = true,
   });
 
   final VpnNode node;
   final bool selected;
   final bool favorite;
+  final bool probing;
+  final bool showDivider;
   final VoidCallback onTap;
   final VoidCallback onToggleFavorite;
   final VoidCallback onToggleCountry;
@@ -445,52 +508,89 @@ class _NodeRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onProbe,
-        highlightColor: scheme.onSurface.withValues(alpha: 0.04),
-        child: AnimatedContainer(
-          duration: AppMotion.fast,
-          color: selected
-              ? scheme.primary.withValues(alpha: 0.06)
-              : Colors.transparent,
-          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-          child: Row(
-            children: [
-              GestureDetector(
-                onLongPress: onToggleCountry,
-                child: CountryFlag(
-                  code: node.countryCode,
-                  size: 34,
-                  radius: 10,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  localizedNodeName(node),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    letterSpacing: -0.2,
-                    color: scheme.onSurface,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: onTap,
+            highlightColor: scheme.onSurface.withValues(alpha: 0.04),
+            child: AnimatedContainer(
+              duration: AppMotion.fast,
+              color: selected
+                  ? scheme.primary.withValues(alpha: 0.06)
+                  : Colors.transparent,
+              padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onLongPress: onToggleCountry,
+                    child: CountryFlag(
+                      code: node.countryCode,
+                      size: 34,
+                      radius: 10,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      localizedNodeName(node),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w400,
+                        letterSpacing: -0.2,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Tap the latency pill = test this node once.
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onProbe,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 6,
+                      ),
+                      child: probing
+                          ? const SizedBox(
+                              width: 60,
+                              height: 22,
+                              child: Center(
+                                child: SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : DelayIndicator(node: node),
+                    ),
+                  ),
+                  _StarButton(active: favorite, onTap: onToggleFavorite),
+                  AnimatedOpacity(
+                    opacity: selected ? 1 : 0,
+                    duration: AppMotion.fast,
+                    child: AppIcon(AppIconName.checkCircle, size: 20),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              DelayIndicator(node: node),
-              const SizedBox(width: 2),
-              _StarButton(active: favorite, onTap: onToggleFavorite),
-              AnimatedOpacity(
-                opacity: selected ? 1 : 0,
-                duration: AppMotion.fast,
-                child: AppIcon(AppIconName.checkCircle, size: 20),
-              ),
-            ],
+            ),
           ),
-        ),
+          if (showDivider)
+            Divider(
+              height: 0.6,
+              thickness: 0.6,
+              indent: 16,
+              endIndent: 16,
+              color: appSeparatorColor(context),
+            ),
+        ],
       ),
     );
   }

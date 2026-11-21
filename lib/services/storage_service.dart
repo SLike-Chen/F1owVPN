@@ -20,6 +20,8 @@ class StorageService {
   static const kSelectedNodeHost = 'pref.selectedNodeHost';
   static const kThemeMode = 'pref.themeMode';
   static const kFavorites = 'pref.favorites';
+  static const kNodeOrder = 'pref.nodeOrder';
+  static const kProbeScope = 'pref.probeScope';
 
   Future<void> saveCredentials(String username, String password) async {
     await _storage.write(key: _kUser, value: username);
