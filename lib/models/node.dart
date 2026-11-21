@@ -34,7 +34,7 @@ class VpnNode {
   /// Delay colour buckets (green / amber / red / grey).
   DelayBucket get bucket {
     final l = latencyMs;
-    if (l == null) return DelayBucket.unknown;
+    if (l == null || l < 0) return DelayBucket.unknown;
     if (l < 120) return DelayBucket.low;
     if (l < 260) return DelayBucket.medium;
     return DelayBucket.high;

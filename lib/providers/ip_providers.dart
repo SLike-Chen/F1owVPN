@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/ip_geo.dart';
 import '../services/network_probe.dart';
+import 'app_providers.dart';
 
 /// Snapshot behind the hero card: the address currently in use, whether the
 /// lookup is still running and whether it failed.
@@ -99,6 +100,11 @@ class ExitProbeController extends Notifier<ExitProbeState> {
     }
     final endpoint = await lookupIpEndpoint(target);
     if (generation != _generation) return; // a newer lookup superseded this one
+    if (probeHost != null &&
+        latency != null &&
+        (latencyPortFor(ref.read(protocolProvider)) ?? 443) == 443) {
+      ref.read(nodesProvider.notifier).updateLatency(probeHost, latency);
+    }
     if (endpoint == null) {
       state = ExitProbeState(
         // Keep the last good value only when it describes the same host;

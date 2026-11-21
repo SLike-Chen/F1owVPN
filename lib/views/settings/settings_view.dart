@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,7 @@ import '../../providers/session_providers.dart';
 import '../../services/storage_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_icons.dart';
+import '../../widgets/user_avatar.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
 import 'settings_pages.dart';
 
@@ -62,9 +64,17 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final mode = ref.watch(themeModeProvider);
-    final session = ref.watch(sessionProvider);
-    final configs = ref.watch(configsProvider);
-    final logs = ref.watch(logProvider);
+    final email = ref.watch(sessionProvider.select((s) => s.email));
+    final sessionError = ref.watch(sessionProvider.select((s) => s.error));
+    final nodeCount = ref.watch(nodesProvider.select((n) => n.length));
+    final configCount = ref.watch(configsProvider.select((c) => c.length));
+    final logCount = ref.watch(logProvider.select((l) => l.length));
+    final hasVpnPassword = ref.watch(
+      vpnCredentialProvider.select((c) => c.hasPassword),
+    );
+    final protocol = ref.watch(protocolProvider);
+    final probeScope = ref.watch(probeScopeProvider);
+    final avatarPath = ref.watch(avatarPathProvider);
 
     return Center(
       child: ConstrainedBox(
@@ -90,28 +100,13 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               padding: const EdgeInsets.fromLTRB(16, 16, 10, 16),
               child: Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [AppColors.brandSky, scheme.primary],
-                      ),
-                    ),
-                    child: Text(
-                      session.email.isEmpty
-                          ? '?'
-                          : session.email.characters.first.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
+                  UserAvatar(
+                    email: email,
+                    avatarPath: avatarPath,
+                    size: 50,
+                    showEditBadge: true,
+                    tooltip: '更换头像',
+                    onTap: _showAvatarSheet,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -119,7 +114,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          session.email.isEmpty ? '未登录' : session.email,
+                          email.isEmpty ? '未登录' : email,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -131,7 +126,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '${ref.watch(nodesProvider).length} 个节点已缓存 · 凭据保存在本机',
+                          email.isEmpty
+                              ? '尚未登录账户'
+                              : '已同步 $nodeCount 个节点 · 点击头像可更换',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -156,20 +153,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               children: [
                 AppRow(
                   title: '连接密码',
-                  subtitle: ref.watch(vpnCredentialProvider).hasPassword
-                      ? '已获取并保存在本机'
-                      : '未获取，连接前需完成一次验证',
+                  subtitle: hasVpnPassword
+                      ? '已完成验证，密码已加密保存于本机'
+                      : '尚未获取，首次连接前需完成验证',
                   icon: AppIconName.key,
-                  iconColor: ref.watch(vpnCredentialProvider).hasPassword
+                  iconColor: hasVpnPassword
                       ? AppColors.connected
                       : scheme.onSurfaceVariant,
                   trailing: TextButton(
                     onPressed: () => showVpnUnlockSheet(context),
-                    child: Text(
-                      ref.watch(vpnCredentialProvider).hasPassword
-                          ? '重新获取'
-                          : '去获取',
-                    ),
+                    child: Text(hasVpnPassword ? '更新' : '立即获取'),
                   ),
                 ),
                 AppRow(
@@ -180,11 +173,11 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 ),
               ],
             ),
-            if (session.error != null)
+            if (sessionError != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  session.error!,
+                  sessionError,
                   style: TextStyle(fontSize: 11.5, color: scheme.error),
                 ),
               ),
@@ -193,9 +186,10 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               children: [
                 AppRow(
                   title: '默认协议',
+                  subtitle: '新建连接时优先使用的传输协议',
                   icon: AppIconName.defaultProtocol,
                   trailing: Text(
-                    ref.watch(protocolProvider).label,
+                    protocol.label,
                     style: TextStyle(
                       fontSize: 13.5,
                       color: scheme.onSurfaceVariant,
@@ -206,7 +200,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 ),
                 AppRow(
                   title: '协议说明与推荐',
-                  subtitle: '各协议的通俗介绍，以及该怎么选',
+                  subtitle: '了解各协议特点与适用场景',
                   icon: AppIconName.protocol,
                   showChevron: true,
                   onTap: () => Navigator.of(context).push(
@@ -215,12 +209,10 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 ),
                 AppRow(
                   title: '测速范围',
-                  subtitle: '点击节点页的测速按钮时，测哪些节点',
+                  subtitle: '一键测速的检测范围',
                   icon: AppIconName.speed,
                   trailing: Text(
-                    ref.watch(probeScopeProvider) == ProbeScope.all
-                        ? '所有节点'
-                        : '仅收藏节点',
+                    probeScope == ProbeScope.all ? '全部节点' : '仅收藏',
                     style: TextStyle(
                       fontSize: 13.5,
                       color: scheme.onSurfaceVariant,
@@ -233,7 +225,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   children: [
                     AppRow(
                       title: '高级隧道参数',
-                      subtitle: 'TLS / SSH 旁路参数，通常无需修改',
+                      subtitle: '自定义连接参数，一般无需修改',
                       icon: AppIconName.advanced,
                       trailing: AnimatedRotation(
                         turns: _showAdvanced ? 0.5 : 0,
@@ -378,9 +370,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               children: [
                 AppRow(
                   title: '配置',
-                  subtitle: '导入 .ovpn / .conf / .json，或手动填写',
+                  subtitle: '导入本地配置文件或手动添加',
                   icon: AppIconName.config,
-                  trailing: _CountBadge(count: configs.length),
+                  trailing: _CountBadge(count: configCount),
                   showChevron: true,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const ConfigsPage()),
@@ -388,9 +380,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 ),
                 AppRow(
                   title: '日志',
-                  subtitle: '查看隧道运行记录',
+                  subtitle: '查看连接过程与运行日志',
                   icon: AppIconName.logs,
-                  trailing: _CountBadge(count: logs.length),
+                  trailing: _CountBadge(count: logCount),
                   showChevron: true,
                   onTap: () => Navigator.of(
                     context,
@@ -403,7 +395,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               children: [
                 AppRow(
                   title: 'F1ow',
-                  subtitle: 'v${AppInfo.version} · 独立 Android 客户端',
+                  subtitle: 'v${AppInfo.version} · Android 客户端',
                   icon: AppIconName.about,
                   trailing: Text(
                     AppInfo.version,
@@ -415,7 +407,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 ),
                 AppRow(
                   title: '开源组件',
-                  subtitle: 'OpenVPN (ics-openvpn)、strongSwan、sshj、WireGuard',
+                  subtitle: 'OpenVPN (ics-openvpn)、strongSwan、dartssh2、WireGuard',
                   icon: AppIconName.opensource,
                   showChevron: false,
                 ),
@@ -440,6 +432,99 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     ),
   );
 
+  Future<void> _showAvatarSheet() async {
+    final hasAvatar = ref.read(avatarPathProvider) != null;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '账户头像',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(ctx).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const AppIcon(AppIconName.file, size: 22),
+              title: const Text('从本地选择图片'),
+              subtitle: const Text('选择本地图片作为头像，保存于本机'),
+              onTap: () => Navigator.pop(ctx, 'pick'),
+            ),
+            if (hasAvatar)
+              ListTile(
+                leading: const AppIcon(AppIconName.refresh, size: 22),
+                title: const Text('恢复默认头像'),
+                onTap: () => Navigator.pop(ctx, 'reset'),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'pick') {
+      await _pickAvatar();
+    } else if (action == 'reset') {
+      await _resetAvatar();
+    }
+  }
+
+  Future<void> _pickAvatar() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.image,
+        compressionQuality: 85,
+      );
+      if (files.isEmpty) return;
+      final f = files.first;
+      var saved = false;
+      final path = f.path;
+      if (path != null && path.isNotEmpty) {
+        saved = await ref
+            .read(avatarPathProvider.notifier)
+            .saveFromFile(path, extension: f.extension);
+      }
+      if (!saved) {
+        final bytes = await f.readAsBytes();
+        if (bytes.isNotEmpty) {
+          saved = await ref
+              .read(avatarPathProvider.notifier)
+              .saveFromBytes(bytes, extension: f.extension);
+        }
+      }
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(saved ? '头像已更新' : '头像保存失败，请重试')),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('头像保存失败，请重试')));
+    }
+  }
+
+  Future<void> _resetAvatar() async {
+    await ref.read(avatarPathProvider.notifier).clear();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('已恢复默认头像')));
+  }
+
   Future<void> _pickProbeScope() async {
     final current = ref.read(probeScopeProvider);
     final picked = await showModalBottomSheet<ProbeScope>(
@@ -463,8 +548,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
             ),
             for (final (scope, title, sub) in const [
-              (ProbeScope.all, '所有节点', '对全部节点测速，最全面'),
-              (ProbeScope.favorites, '仅收藏节点', '只测已收藏的节点和地区，更快'),
+              (ProbeScope.all, '全部节点', '检测列表中的全部节点，结果更全面'),
+              (ProbeScope.favorites, '仅收藏节点', '仅检测已收藏的节点与地区，速度更快'),
             ])
               ListTile(
                 title: Text(title),
@@ -512,7 +597,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ListTile(
                 leading: AppIcon(p.icon, size: 25),
                 title: Text(p.label),
-                subtitle: Text(p.subtitle),
+                subtitle: Text(p.shortSummary),
                 trailing: p == current
                     ? const AppIcon(AppIconName.check, size: 18)
                     : null,

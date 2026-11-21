@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../backends/protocol_backends.dart';
 import '../backends/tunnel_backend.dart';
@@ -88,6 +91,101 @@ class TabIndexController extends Notifier<int> {
   @override
   int build() => 0;
   void set(int i) => state = i;
+}
+
+// ----------------------------------------------------------------------------
+// Local user avatar (persisted in app documents directory)
+// ----------------------------------------------------------------------------
+final avatarPathProvider = NotifierProvider<AvatarController, String?>(
+  AvatarController.new,
+);
+
+class AvatarController extends Notifier<String?> {
+  @override
+  String? build() {
+    unawaited(_load());
+    return null;
+  }
+
+  Future<void> _load() async {
+    try {
+      final path = await ref
+          .read(storageServiceProvider)
+          .readPref(StorageService.kAvatarPath);
+      if (path != null && path.isNotEmpty && File(path).existsSync()) {
+        state = path;
+      }
+    } catch (_) {}
+  }
+
+  static String _safeExt(String? extension) {
+    final cleaned = (extension ?? '').trim().toLowerCase().replaceAll('.', '');
+    return switch (cleaned) {
+      'png' || 'jpg' || 'jpeg' || 'webp' || 'gif' => cleaned,
+      _ => 'jpg',
+    };
+  }
+
+  Future<bool> saveFromFile(String sourcePath, {String? extension}) async {
+    final src = File(sourcePath);
+    if (!src.existsSync()) return false;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final ext = _safeExt(extension);
+      final destPath =
+          '${dir.path}${Platform.pathSeparator}f1ow_avatar_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await src.copy(destPath);
+      await _commitPath(destPath);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> saveFromBytes(Uint8List bytes, {String? extension}) async {
+    if (bytes.isEmpty) return false;
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final ext = _safeExt(extension);
+      final destPath =
+          '${dir.path}${Platform.pathSeparator}f1ow_avatar_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await File(destPath).writeAsBytes(bytes, flush: true);
+      await _commitPath(destPath);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _commitPath(String destPath) async {
+    final oldPath = state;
+    if (oldPath != null && oldPath != destPath) {
+      try {
+        final oldFile = File(oldPath);
+        if (oldFile.existsSync()) await oldFile.delete();
+      } catch (_) {}
+    }
+    await ref
+        .read(storageServiceProvider)
+        .savePref(StorageService.kAvatarPath, destPath);
+    state = destPath;
+  }
+
+  Future<void> clear() async {
+    final oldPath = state;
+    if (oldPath != null) {
+      try {
+        final oldFile = File(oldPath);
+        if (oldFile.existsSync()) await oldFile.delete();
+      } catch (_) {}
+    }
+    try {
+      await ref
+          .read(storageServiceProvider)
+          .deletePref(StorageService.kAvatarPath);
+    } catch (_) {}
+    state = null;
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -290,26 +388,50 @@ class NodesController extends Notifier<List<VpnNode>> {
   List<VpnNode> build() => <VpnNode>[];
 
   void replace(List<VpnNode> nodes) {
-    state = nodes;
+    final prevLatency = <String, int>{
+      for (final n in state)
+        if (n.latencyMs != null) n.host: n.latencyMs!,
+    };
+    final merged = [
+      for (final n in nodes)
+        if (n.latencyMs == null && prevLatency.containsKey(n.host))
+          n.copyWith(latencyMs: prevLatency[n.host])
+        else
+          n,
+    ];
+    state = merged;
     final current = ref.read(selectedNodeProvider);
-    if (nodes.isEmpty) {
+    if (merged.isEmpty) {
       ref.read(selectedNodeProvider.notifier).select(null);
       return;
     }
+    final active = ref.read(activeNodeProvider);
+    if (active != null) {
+      for (final node in merged) {
+        if (node.host == active.host) {
+          ref.read(activeNodeProvider.notifier).set(node);
+          break;
+        }
+      }
+    }
     VpnNode? match;
     if (current != null) {
-      for (final node in nodes) {
+      for (final node in merged) {
         if (node.host == current.host) {
           match = node;
           break;
         }
       }
     }
-    if (match == null && current == null) {
-      unawaited(_restoreSelection(nodes));
+    if (current == null) {
+      unawaited(_restoreSelection(merged));
       return;
     }
-    ref.read(selectedNodeProvider.notifier).select(match ?? nodes.first);
+    if (match != null) {
+      ref.read(selectedNodeProvider.notifier).syncFromList(match);
+    } else {
+      ref.read(selectedNodeProvider.notifier).select(merged.first);
+    }
   }
 
   Future<void> _restoreSelection(List<VpnNode> nodes) async {
@@ -332,23 +454,44 @@ class NodesController extends Notifier<List<VpnNode>> {
     ref.read(selectedNodeProvider.notifier).select(match ?? nodes.first);
   }
 
-  /// Probes every node, or only [onlyHosts] when given (favourites scope).
+  /// Probes every node, or only [onlyHosts] when given (favourites scope),
+  /// using a bounded pool of concurrent workers for responsive completion.
   Future<void> probeAll({int port = 1194, Set<String>? onlyHosts}) async {
     final hosts = [
       for (final n in state)
         if (onlyHosts == null || onlyHosts.contains(n.host)) n.host,
     ];
-    for (final host in hosts) {
-      final ms = await probeTcpLatency(host, port: port);
-      updateLatency(host, ms);
-    }
+    if (hosts.isEmpty) return;
+    var cursor = 0;
+    const maxWorkers = 6;
+    final workerCount = hosts.length < maxWorkers ? hosts.length : maxWorkers;
+    await Future.wait([
+      for (var w = 0; w < workerCount; w++)
+        () async {
+          while (cursor < hosts.length) {
+            final host = hosts[cursor++];
+            final ms = await probeTcpLatency(host, port: port);
+            updateLatency(host, ms);
+          }
+        }(),
+    ]);
   }
 
   void updateLatency(String host, int? ms) {
+    final value = ms ?? -1;
+    VpnNode? updated;
     state = [
       for (final n in state)
-        if (n.host == host) n.copyWith(latencyMs: ms ?? -1) else n,
+        if (n.host == host) (updated = n.copyWith(latencyMs: value)) else n,
     ];
+    if (updated != null) {
+      if (ref.read(selectedNodeProvider)?.host == host) {
+        ref.read(selectedNodeProvider.notifier).syncFromList(updated);
+      }
+      if (ref.read(activeNodeProvider)?.host == host) {
+        ref.read(activeNodeProvider.notifier).set(updated);
+      }
+    }
   }
 }
 
@@ -371,6 +514,10 @@ class SelectedNodeController extends Notifier<VpnNode?> {
       );
     }
   }
+
+  /// Updates the in-memory node snapshot (e.g. fresh latency) without
+  /// rewriting [StorageService.kSelectedNodeHost].
+  void syncFromList(VpnNode node) => state = node;
 }
 
 /// The node that the current tunnel was actually started against.
@@ -642,7 +789,8 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
   Future<int?> measureSelected() async {
     final node = ref.read(selectedNodeProvider);
     if (node == null) return null;
-    final ms = await probeTcpLatency(node.host, port: 443);
+    final port = latencyPortFor(ref.read(protocolProvider)) ?? 443;
+    final ms = await probeTcpLatency(node.host, port: port);
     ref.read(nodesProvider.notifier).updateLatency(node.host, ms);
     return ms;
   }

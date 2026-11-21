@@ -72,7 +72,7 @@ class ProtocolsPage extends StatelessWidget {
                   ),
                   AppGroup(
                     footer:
-                        '怎么选：平时用“TLS HTTPS”最省心；网络畅通想要更快用“OpenVPN”；都连不上时依次试“TLS SMTP”“SSH”。',
+                        '选择建议：日常使用建议首选「TLS HTTPS」；若网络环境畅通且追求更高速度，可尝试「OpenVPN」；如遇连接受限，可依次切换至「TLS SMTP」或「SSH」。',
                     children: [
                       for (final p in ProtocolType.values) ProtocolRow(protocol: p),
                     ],

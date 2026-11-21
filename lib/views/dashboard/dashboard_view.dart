@@ -16,12 +16,14 @@ import '../../providers/session_history_provider.dart';
 import '../../providers/session_providers.dart';
 import '../../providers/traffic_providers.dart';
 import '../../services/ip_geo.dart';
+import '../../services/network_probe.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_icons.dart';
 import '../../widgets/connect_button.dart';
 import '../../widgets/country_flag.dart';
 import '../../widgets/delay_indicator.dart';
 import '../../widgets/speed_stat_card.dart';
+import '../../widgets/user_avatar.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
 
 class DashboardView extends ConsumerStatefulWidget {
@@ -78,6 +80,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final session = ref.watch(sessionProvider);
     final credential = ref.watch(vpnCredentialProvider);
     final traffic = ref.watch(trafficHistoryProvider);
+    final avatarPath = ref.watch(avatarPathProvider);
 
     ref.listen<ConnectionSnapshot>(connectionProvider, (previous, next) {
       if (previous?.status == next.status) return;
@@ -105,6 +108,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           children: [
             _Header(
               email: session.email,
+              avatarPath: avatarPath,
               usingCache: session.usingCache,
               onSettings: () => ref.read(tabIndexProvider.notifier).set(2),
             ),
@@ -176,11 +180,13 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
 class _Header extends StatelessWidget {
   const _Header({
     required this.email,
+    required this.avatarPath,
     required this.usingCache,
     required this.onSettings,
   });
 
   final String email;
+  final String? avatarPath;
   final bool usingCache;
   final VoidCallback onSettings;
 
@@ -223,50 +229,14 @@ class _Header extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        _CircleAction(
-          icon: AppIconName.control,
+        UserAvatar(
+          email: email,
+          avatarPath: avatarPath,
+          size: 42,
           tooltip: '设置',
           onTap: onSettings,
         ),
       ],
-    );
-  }
-}
-
-class _CircleAction extends StatelessWidget {
-  const _CircleAction({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final AppIconName icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: tooltip,
-      child: PressableScale(
-        pressedScale: 0.92,
-        child: Material(
-          color: appCardColor(context),
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(
-              width: 42,
-              height: 42,
-              child: Center(
-                child: AppIcon(icon, size: 22, color: scheme.onSurface),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -308,7 +278,7 @@ class _ProtocolCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  selected.subtitle,
+                  selected.shortSummary,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.right,
@@ -1257,16 +1227,39 @@ class _SpeedTile extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Node
 // ---------------------------------------------------------------------------
-class _NodeCard extends StatelessWidget {
+class _NodeCard extends ConsumerStatefulWidget {
   const _NodeCard({required this.node, required this.protocol});
 
   final VpnNode? node;
   final ProtocolType protocol;
 
   @override
+  ConsumerState<_NodeCard> createState() => _NodeCardState();
+}
+
+class _NodeCardState extends ConsumerState<_NodeCard> {
+  String? _probingHost;
+
+  Future<void> _probeNode(VpnNode n) async {
+    if (_probingHost == n.host) return;
+    final host = n.host;
+    setState(() => _probingHost = host);
+    try {
+      final port = latencyPortFor(widget.protocol) ?? 1194;
+      final ms = await probeTcpLatency(host, port: port);
+      ref.read(nodesProvider.notifier).updateLatency(host, ms);
+    } finally {
+      if (mounted && _probingHost == host) {
+        setState(() => _probingHost = null);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final n = node;
+    final n = widget.node;
+    final probing = n != null && _probingHost == n.host;
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
       child: Column(
@@ -1307,7 +1300,7 @@ class _NodeCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      n == null ? '请从节点页选择' : protocol.label,
+                      n == null ? '请从节点页选择' : widget.protocol.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1318,7 +1311,32 @@ class _NodeCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (n != null) DelayIndicator(node: n),
+              if (n != null)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _probeNode(n),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
+                    child: probing
+                        ? const SizedBox(
+                            width: 52,
+                            height: 22,
+                            child: Center(
+                              child: SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            ),
+                          )
+                        : DelayIndicator(node: n),
+                  ),
+                ),
             ],
           ),
         ],

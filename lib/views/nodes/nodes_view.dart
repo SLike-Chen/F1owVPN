@@ -36,8 +36,13 @@ class _NodesViewState extends ConsumerState<NodesView> {
   @override
   Widget build(BuildContext context) {
     final nodes = ref.watch(nodesProvider);
-    final selected = ref.watch(selectedNodeProvider);
-    final session = ref.watch(sessionProvider);
+    final selectedHost = ref.watch(
+      selectedNodeProvider.select((n) => n?.host),
+    );
+    final usingCache = ref.watch(
+      sessionProvider.select((s) => s.usingCache),
+    );
+    final sessionError = ref.watch(sessionProvider.select((s) => s.error));
     final favorites = ref.watch(favoritesProvider);
     final scheme = Theme.of(context).colorScheme;
 
@@ -112,7 +117,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                   ),
                   const Spacer(),
                   _RoundIconButton(
-                    tooltip: _probing ? '测速中' : '按当前协议端口测速',
+                    tooltip: _probing ? '正在测速' : '测试节点延迟',
                     onPressed: _probing ? null : _probeAll,
                     icon: _probing
                         ? const SizedBox(
@@ -135,17 +140,21 @@ class _NodesViewState extends ConsumerState<NodesView> {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
               child: Row(
                 children: [
-                  Text(
-                    favoriteCount > 0
-                        ? '$favoriteCount 个收藏 · 点延迟测速 · 长按拖动排序'
-                        : '点延迟测速 · 长按拖动排序 · 长按国旗收藏地区',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
+                  Expanded(
+                    child: Text(
+                      favoriteCount > 0
+                          ? '已收藏 $favoriteCount 个节点 · 点击延迟测速，长按排序'
+                          : '点击延迟测速 · 长按节点排序 · 长按国旗收藏地区',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                  const Spacer(),
-                  if (session.usingCache)
+                  if (usingCache) ...[
+                    const SizedBox(width: 8),
                     Text(
                       '离线缓存',
                       style: TextStyle(
@@ -153,6 +162,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                         color: AppColors.warning,
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -210,11 +220,11 @@ class _NodesViewState extends ConsumerState<NodesView> {
                 ],
               ),
             ),
-            if (session.error != null)
+            if (sessionError != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
                 child: _InlineError(
-                  message: session.error!,
+                  message: sessionError,
                   onRetry: () =>
                       ref.read(sessionProvider.notifier).refreshNodes(),
                 ),
@@ -236,25 +246,73 @@ class _NodesViewState extends ConsumerState<NodesView> {
                           ),
                         ],
                       )
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(18, 2, 18, 110),
-                        children: [
+                    : CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
                           if (pinned.isNotEmpty) ...[
-                            AppGroup(
-                              header: '收藏',
-                              children: [
-                                _reorderable(pinned, selected, true),
-                              ],
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(34, 2, 34, 8),
+                              sliver: SliverToBoxAdapter(
+                                child: Text(
+                                  '收藏',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0.1,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
                             ),
-                            const SizedBox(height: 18),
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                              ),
+                              sliver: _reorderableSliver(
+                                pinned,
+                                selectedHost,
+                                true,
+                              ),
+                            ),
+                            const SliverToBoxAdapter(
+                              child: SizedBox(height: 18),
+                            ),
                           ],
-                          AppGroup(
-                            header: pinned.isEmpty ? null : '其他节点',
-                            children: [
-                              _reorderable(others, selected, false),
-                            ],
+                          if (others.isNotEmpty) ...[
+                            if (pinned.isNotEmpty)
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  34,
+                                  2,
+                                  34,
+                                  8,
+                                ),
+                                sliver: SliverToBoxAdapter(
+                                  child: Text(
+                                    '其他节点',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.1,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                              ),
+                              sliver: _reorderableSliver(
+                                others,
+                                selectedHost,
+                                false,
+                              ),
+                            ),
+                          ],
+                          const SliverToBoxAdapter(
+                            child: SizedBox(height: 118),
                           ),
-                          const SizedBox(height: 8),
                         ],
                       ),
               ),
@@ -265,18 +323,18 @@ class _NodesViewState extends ConsumerState<NodesView> {
     );
   }
 
-  /// One card's worth of rows, long-press-drag to reorder. A row's own divider
-  /// is drawn inside the row so it travels with it while dragging.
-  Widget _reorderable(List<VpnNode> list, VpnNode? selected, bool favorite) {
-    return ReorderableListView(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      buildDefaultDragHandles: false,
-      padding: EdgeInsets.zero,
+  /// Lazily built sliver of grouped rows, long-press-drag to reorder.
+  Widget _reorderableSliver(
+    List<VpnNode> list,
+    String? selectedHost,
+    bool favorite,
+  ) {
+    return SliverReorderableList(
+      itemCount: list.length,
       proxyDecorator: (child, index, animation) => Material(
         elevation: 6,
         color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         child: child,
       ),
       onReorderStart: (_) => HapticFeedback.mediumImpact(),
@@ -287,24 +345,28 @@ class _NodesViewState extends ConsumerState<NodesView> {
             .move([for (final n in list) n.host], oldIndex, newIndex);
         if (_sortByLatency) setState(() => _sortByLatency = false);
       },
-      children: [
-        for (var i = 0; i < list.length; i++)
-          ReorderableDelayedDragStartListener(
-            key: ValueKey(list[i].host),
-            index: i,
+      itemBuilder: (context, i) {
+        final node = list[i];
+        return ReorderableDelayedDragStartListener(
+          key: ValueKey(node.host),
+          index: i,
+          child: RepaintBoundary(
             child: _NodeRow(
-              node: list[i],
-              selected: list[i].host == selected?.host,
+              node: node,
+              selected: node.host == selectedHost,
               favorite: favorite,
-              probing: _probingHosts.contains(list[i].host),
+              probing: _probingHosts.contains(node.host),
+              isFirst: i == 0,
+              isLast: i == list.length - 1,
               showDivider: i != list.length - 1,
-              onTap: () => _select(list[i]),
-              onToggleFavorite: () => _toggleNodeFav(list[i]),
-              onToggleCountry: () => _toggleCountryFav(list[i]),
-              onProbe: () => _probeOne(list[i]),
+              onTap: () => _select(node),
+              onToggleFavorite: () => _toggleNodeFav(node),
+              onToggleCountry: () => _toggleCountryFav(node),
+              onProbe: () => _probeOne(node),
             ),
           ),
-      ],
+        );
+      },
     );
   }
 
@@ -399,7 +461,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
           ..hideCurrentSnackBar()
           ..showSnackBar(
             const SnackBar(
-              content: Text('测速范围为“仅收藏”，但还没有收藏节点'),
+              content: Text('当前测速范围为“仅收藏节点”，请先收藏节点'),
               duration: Duration(milliseconds: 1800),
             ),
           );
@@ -418,7 +480,9 @@ class _NodesViewState extends ConsumerState<NodesView> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(only == null ? '测速完成，已按延迟排序' : '收藏节点测速完成，已按延迟排序'),
+            content: Text(
+              only == null ? '测速完成，已按延迟升序排列' : '收藏节点测速完成，已按延迟升序排列',
+            ),
             duration: const Duration(milliseconds: 1400),
           ),
         );
@@ -490,6 +554,8 @@ class _NodeRow extends StatelessWidget {
     required this.onToggleCountry,
     required this.onProbe,
     this.probing = false,
+    this.isFirst = false,
+    this.isLast = false,
     this.showDivider = true,
   });
 
@@ -497,6 +563,8 @@ class _NodeRow extends StatelessWidget {
   final bool selected;
   final bool favorite;
   final bool probing;
+  final bool isFirst;
+  final bool isLast;
   final bool showDivider;
   final VoidCallback onTap;
   final VoidCallback onToggleFavorite;
@@ -506,94 +574,200 @@ class _NodeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      type: MaterialType.transparency,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          InkWell(
-            onTap: onTap,
-            highlightColor: scheme.onSurface.withValues(alpha: 0.04),
-            child: AnimatedContainer(
-              duration: AppMotion.fast,
-              color: selected
-                  ? scheme.primary.withValues(alpha: 0.06)
-                  : Colors.transparent,
-              padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onLongPress: onToggleCountry,
-                    child: CountryFlag(
-                      code: node.countryCode,
-                      size: 34,
-                      radius: 10,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      localizedNodeName(node),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w400,
-                        letterSpacing: -0.2,
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Tap the latency pill = test this node once.
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onProbe,
+    final radius = BorderRadius.vertical(
+      top: isFirst ? const Radius.circular(AppRadius.card) : Radius.zero,
+      bottom: isLast ? const Radius.circular(AppRadius.card) : Radius.zero,
+    );
+    return ClipRRect(
+      borderRadius: radius,
+      child: CustomPaint(
+        foregroundPainter: _GroupCardBorderPainter(
+          color: appCardBorder(context),
+          radius: AppRadius.card,
+          isFirst: isFirst,
+          isLast: isLast,
+        ),
+        child: ColoredBox(
+          color: appCardColor(context),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                InkWell(
+                  onTap: onTap,
+                  highlightColor: scheme.onSurface.withValues(alpha: 0.04),
+                  child: ColoredBox(
+                    color: selected
+                        ? scheme.primary.withValues(alpha: 0.06)
+                        : Colors.transparent,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 6,
-                      ),
-                      child: probing
-                          ? const SizedBox(
-                              width: 60,
-                              height: 22,
-                              child: Center(
-                                child: SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
+                      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                      child: Row(
+                        children: [
+                          GestureDetector(
+                            onLongPress: onToggleCountry,
+                            child: CountryFlag(
+                              code: node.countryCode,
+                              size: 34,
+                              radius: 10,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              localizedNodeName(node),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                letterSpacing: -0.2,
+                                color: scheme.onSurface,
                               ),
-                            )
-                          : DelayIndicator(node: node),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          // Tap the latency pill = test this node once.
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onProbe,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 6,
+                              ),
+                              child: probing
+                                  ? const SizedBox(
+                                      width: 60,
+                                      height: 22,
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : DelayIndicator(node: node),
+                            ),
+                          ),
+                          _StarButton(active: favorite, onTap: onToggleFavorite),
+                          Opacity(
+                            opacity: selected ? 1 : 0,
+                            child: const AppIcon(
+                              AppIconName.checkCircle,
+                              size: 20,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  _StarButton(active: favorite, onTap: onToggleFavorite),
-                  AnimatedOpacity(
-                    opacity: selected ? 1 : 0,
-                    duration: AppMotion.fast,
-                    child: AppIcon(AppIconName.checkCircle, size: 20),
+                ),
+                if (showDivider)
+                  Divider(
+                    height: 0.6,
+                    thickness: 0.6,
+                    indent: 16,
+                    endIndent: 16,
+                    color: appSeparatorColor(context),
                   ),
-                ],
-              ),
+              ],
             ),
           ),
-          if (showDivider)
-            Divider(
-              height: 0.6,
-              thickness: 0.6,
-              indent: 16,
-              endIndent: 16,
-              color: appSeparatorColor(context),
-            ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _GroupCardBorderPainter extends CustomPainter {
+  const _GroupCardBorderPainter({
+    required this.color,
+    required this.radius,
+    required this.isFirst,
+    required this.isLast,
+  });
+
+  final Color color;
+  final double radius;
+  final bool isFirst;
+  final bool isLast;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(0.5);
+    final c = (radius - 0.5).clamp(0.0, size.shortestSide / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..color = color;
+
+    if (isFirst && isLast) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, Radius.circular(c)),
+        paint,
+      );
+      return;
+    }
+
+    if (isFirst) {
+      final path = Path()
+        ..moveTo(rect.left, size.height)
+        ..lineTo(rect.left, rect.top + c)
+        ..arcToPoint(
+          Offset(rect.left + c, rect.top),
+          radius: Radius.circular(c),
+        )
+        ..lineTo(rect.right - c, rect.top)
+        ..arcToPoint(
+          Offset(rect.right, rect.top + c),
+          radius: Radius.circular(c),
+        )
+        ..lineTo(rect.right, size.height);
+      canvas.drawPath(path, paint);
+      return;
+    }
+
+    if (isLast) {
+      final path = Path()
+        ..moveTo(rect.left, 0)
+        ..lineTo(rect.left, rect.bottom - c)
+        ..arcToPoint(
+          Offset(rect.left + c, rect.bottom),
+          radius: Radius.circular(c),
+          clockwise: false,
+        )
+        ..lineTo(rect.right - c, rect.bottom)
+        ..arcToPoint(
+          Offset(rect.right, rect.bottom - c),
+          radius: Radius.circular(c),
+          clockwise: false,
+        )
+        ..lineTo(rect.right, 0);
+      canvas.drawPath(path, paint);
+      return;
+    }
+
+    canvas.drawLine(Offset(rect.left, 0), Offset(rect.left, size.height), paint);
+    canvas.drawLine(
+      Offset(rect.right, 0),
+      Offset(rect.right, size.height),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GroupCardBorderPainter old) =>
+      old.color != color ||
+      old.radius != radius ||
+      old.isFirst != isFirst ||
+      old.isLast != isLast;
 }
 
 class _StarButton extends StatelessWidget {

@@ -11,13 +11,13 @@ import '../widgets/app_card.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/fade_indexed_stack.dart';
 
-/// Three destinations: home, nodes and settings. Configuration import and the
-/// live log now live inside settings as pushed pages.
+/// Three destinations: dashboard, nodes and settings. Configuration import and
+/// the live log now live inside settings as pushed pages.
 class RootScaffold extends ConsumerWidget {
   const RootScaffold({super.key});
 
   static const _items = <_NavItemData>[
-    _NavItemData('首页', AppIconName.home),
+    _NavItemData('仪表盘', AppIconName.home),
     _NavItemData('节点', AppIconName.nodesNav),
     _NavItemData('设置', AppIconName.settings),
   ];
@@ -72,6 +72,7 @@ class _BottomBar extends StatelessWidget {
         child: AppGlassSurface(
           radius: 28,
           shadows: AppShadows.card(context),
+          frosted: true,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final itemWidth = constraints.maxWidth / 3;

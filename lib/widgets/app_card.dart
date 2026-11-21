@@ -105,6 +105,10 @@ class AppCard extends StatelessWidget {
 }
 
 /// Frosted, translucent surface shared by cards, grouped lists and the nav bar.
+///
+/// Only applies an expensive [BackdropFilter] when [frosted] is true (e.g.
+/// the floating navigation bar); scrolling cards skip the blur layer so list
+/// scrolling stays smooth.
 class AppGlassSurface extends StatelessWidget {
   const AppGlassSurface({
     super.key,
@@ -115,6 +119,7 @@ class AppGlassSurface extends StatelessWidget {
     this.border,
     this.shadows,
     this.clipBehavior = Clip.antiAlias,
+    this.frosted = false,
   });
 
   final Widget child;
@@ -124,33 +129,39 @@ class AppGlassSurface extends StatelessWidget {
   final BorderSide? border;
   final List<BoxShadow>? shadows;
   final Clip clipBehavior;
+  final bool frosted;
 
   @override
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
-    return Container(
+    final surface = DecoratedBox(
       decoration: BoxDecoration(
+        color: color,
+        gradient:
+            gradient ??
+            (color == null ? AppGradients.glass(context) : null),
         borderRadius: shape,
-        boxShadow: shadows ?? AppShadows.card(context),
+        border: Border.fromBorderSide(
+          border ?? BorderSide(color: appCardBorder(context)),
+        ),
       ),
-      child: ClipRRect(
-        borderRadius: shape,
-        clipBehavior: clipBehavior,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: color,
-              gradient:
-                  gradient ??
-                  (color == null ? AppGradients.glass(context) : null),
-              borderRadius: shape,
-              border: Border.fromBorderSide(
-                border ?? BorderSide(color: appCardBorder(context)),
-              ),
-            ),
-            child: child,
-          ),
+      child: child,
+    );
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: shape,
+          boxShadow: shadows ?? AppShadows.card(context),
+        ),
+        child: ClipRRect(
+          borderRadius: shape,
+          clipBehavior: clipBehavior,
+          child: frosted
+              ? BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: surface,
+                )
+              : surface,
         ),
       ),
     );

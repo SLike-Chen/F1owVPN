@@ -17,8 +17,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 700));
 
-    expect(find.text('仪表盘'), findsWidgets);
-    expect(find.text('首页'), findsWidgets);
+    expect(find.text('仪表盘'), findsNWidgets(2));
+    expect(find.text('首页'), findsNothing);
 
     // switch to 节点
     await tester.tap(find.text('节点').last);
@@ -34,6 +34,8 @@ void main() {
     await tester.tap(find.text('设置').last);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('账户'), findsWidgets);
+    expect(find.text('测速范围'), findsOneWidget);
+    expect(find.text('一键测速的检测范围'), findsOneWidget);
     expect(find.text('配置'), findsWidgets);
     expect(find.text('日志'), findsWidgets);
     expect(find.text('主题'), findsWidgets);

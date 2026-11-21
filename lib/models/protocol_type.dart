@@ -33,22 +33,32 @@ enum ProtocolType {
 
   String get id => name;
 
+  /// Short user-facing summary shown in dashboard and protocol picker.
+  String get shortSummary => switch (this) {
+    tlsHttps => '稳定性与兼容性最佳，建议作为日常首选',
+    openvpn => '网络畅通时传输速度较快',
+    tlsSmtp => 'TLS HTTPS 无法连接时的备用方案',
+    ssh => '适用于限制较严格的网络环境',
+    ikev2 => '因缺少服务端证书，当前暂不可用',
+    wireguard => '当前版本尚未接入，暂不支持',
+  };
+
   /// Plain-language description for ordinary users (settings page).
   String get plainIntro => switch (this) {
-    tlsHttps => '伪装成普通网页流量，绝大多数网络都能连上，连接最稳。不知道选哪个就选它。',
-    openvpn => '最常见、速度快。但部分公司、校园或运营商网络会拦截它；网络畅通时用它速度最好。',
-    tlsSmtp => '伪装成邮件流量。当“TLS HTTPS”连不上时，可以换它试试。',
-    ssh => '借用加密远程通道转发，适合网络限制很严的环境，速度会稍慢一些。',
-    ikev2 => '手机系统自带的协议，省电、切换 Wi-Fi/流量时很稳。目前服务器还没提供所需证书，暂时连不上。',
-    wireguard => '新一代轻量协议，速度很快。App 里还没有接入，暂不能使用。',
+    tlsHttps => '将连接封装为常见网页流量，兼容性与稳定性最佳，适合绝大多数网络环境，建议作为日常首选。',
+    openvpn => '经典通用协议，传输效率较高；但在部分校园网、企业网或受限网络中可能无法连接，网络畅通时速度表现更佳。',
+    tlsSmtp => '采用邮件加密通道样式传输。当 TLS HTTPS 无法连接时，可切换为此协议作为备用方案。',
+    ssh => '通过加密远程通道转发数据，适用于限制较为严格的网络环境，连接速度通常略慢于常规协议。',
+    ikev2 => '系统原生支持的轻量协议，兼顾续航与网络切换稳定性；因服务端暂未下发可信证书，目前暂不可用。',
+    wireguard => '新一代高性能轻量协议，当前版本尚未接入原生内核，暂不支持使用。',
   };
 
   /// Short recommendation tag shown next to the protocol, or null.
   String? get recommendation => switch (this) {
-    tlsHttps => '首选 · 最稳',
-    openvpn => '速度最快',
-    tlsSmtp => '备选',
-    ssh => '备选',
+    tlsHttps => '推荐首选',
+    openvpn => '速度优先',
+    tlsSmtp => '备用协议',
+    ssh => '受限备用',
     _ => null,
   };
 }

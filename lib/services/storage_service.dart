@@ -22,6 +22,7 @@ class StorageService {
   static const kFavorites = 'pref.favorites';
   static const kNodeOrder = 'pref.nodeOrder';
   static const kProbeScope = 'pref.probeScope';
+  static const kAvatarPath = 'pref.avatarPath';
 
   Future<void> saveCredentials(String username, String password) async {
     await _storage.write(key: _kUser, value: username);
@@ -63,5 +64,7 @@ class StorageService {
       _storage.write(key: key, value: value);
 
   Future<String?> readPref(String key) => _storage.read(key: key);
+
+  Future<void> deletePref(String key) => _storage.delete(key: key);
 
 }
