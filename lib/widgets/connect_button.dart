@@ -401,12 +401,14 @@ class _BlobPainter extends CustomPainter {
     return path..close();
   }
 
+  /// Always a plain circle now; [morph] is kept only so the colour/shadow
+  /// animation can still follow the connection state.
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final depth = 0.085 * morph;
+    const depth = 0.0;
     final path = _path(size, depth);
-    final rotation = 0.02 * breath * morph;
+    const rotation = 0.0;
 
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);

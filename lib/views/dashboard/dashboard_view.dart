@@ -512,15 +512,6 @@ class StatusHero extends ConsumerWidget {
           border: BorderSide(color: tone.withValues(alpha: dark ? 0.18 : 0.10)),
           child: Stack(
             children: [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: _StatusAura(
-                    tone: tone,
-                    dark: dark,
-                    status: snapshot.status,
-                  ),
-                ),
-              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
                 child: Column(
@@ -544,7 +535,35 @@ class StatusHero extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    Row(
+                    SizedBox(
+                      height: 96,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          // Aura is centred on the button itself, not the card.
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            width: 96,
+                            height: 96,
+                            child: IgnorePointer(
+                              child: OverflowBox(
+                                maxWidth: 300,
+                                maxHeight: 300,
+                                child: SizedBox(
+                                  width: 300,
+                                  height: 300,
+                                  child: _StatusAura(
+                                    tone: tone,
+                                    dark: dark,
+                                    status: snapshot.status,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         _CountryBlob(code: countryCode, connected: connected),
@@ -632,8 +651,19 @@ class StatusHero extends ConsumerWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        ConnectButton(size: 96, compact: true),
+                        const SizedBox(width: 96),
                       ],
+                    ),
+                          ),
+                          const Positioned(
+                            right: 0,
+                            top: 0,
+                            width: 96,
+                            height: 96,
+                            child: ConnectButton(size: 96, compact: true),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 14),
                     Row(
@@ -946,16 +976,18 @@ class _StatusAuraPainter extends CustomPainter {
       status == ConnectionStatus.reconnecting ||
       status == ConnectionStatus.disconnecting;
 
+  /// The aura is painted on a square canvas whose centre is the centre of the
+  /// connect button, so every ring and glow is concentric with it. Radii are
+  /// in logical pixels measured from the button centre (button radius ≈ 48).
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final center = Offset(w * 0.80, h * 0.43);
+    final center = size.center(Offset.zero);
     final breath = 0.5 + 0.5 * math.sin(phase * math.pi * 2);
+    const maxR = 92.0;
 
-    final glowRadius = h * (_busy ? 0.62 + 0.05 * breath : 0.56);
+    final glowRadius = _busy ? 86 + 6 * breath : 80.0;
     final glowAlpha = switch (status) {
-      ConnectionStatus.connected => 0.25 + 0.05 * breath,
+      ConnectionStatus.connected => 0.26 + 0.05 * breath,
       ConnectionStatus.connecting ||
       ConnectionStatus.reconnecting => 0.22 + 0.10 * breath,
       ConnectionStatus.error => 0.16,
@@ -971,27 +1003,23 @@ class _StatusAuraPainter extends CustomPainter {
             tone.withValues(alpha: glowAlpha),
             tone.withValues(alpha: 0.0),
           ],
-          stops: const [0, 1],
         ).createShader(Rect.fromCircle(center: center, radius: glowRadius)),
     );
 
     switch (status) {
       case ConnectionStatus.disconnected:
       case ConnectionStatus.unverified:
-        final idle = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = tone.withValues(alpha: dark ? 0.18 : 0.13);
+        // Quiet concentric contours.
         for (var i = 0; i < 3; i++) {
-          canvas.drawArc(
-            Rect.fromCircle(
-              center: Offset(w * 0.94, h * 0.18),
-              radius: h * (0.30 + i * 0.16),
-            ),
-            math.pi * 0.55,
-            math.pi * 0.62,
-            false,
-            idle,
+          canvas.drawCircle(
+            center,
+            58.0 + i * 15,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1
+              ..color = tone.withValues(
+                alpha: (dark ? 0.20 : 0.15) * (1 - i * 0.28),
+              ),
           );
         }
       case ConnectionStatus.connecting:
@@ -999,21 +1027,21 @@ class _StatusAuraPainter extends CustomPainter {
       case ConnectionStatus.disconnecting:
         for (var i = 0; i < 3; i++) {
           final progress = (phase + i / 3) % 1;
-          final radius = h * (0.22 + 0.42 * progress);
+          final radius = 54 + (maxR - 54) * progress;
           canvas.drawCircle(
             center,
             radius,
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.4
-              ..color = tone.withValues(alpha: (1 - progress) * 0.30),
+              ..color = tone.withValues(alpha: (1 - progress) * 0.34),
           );
         }
         canvas.save();
         canvas.translate(center.dx, center.dy);
         canvas.rotate(phase * math.pi * 2);
         canvas.drawArc(
-          Rect.fromCircle(center: Offset.zero, radius: h * 0.30),
+          Rect.fromCircle(center: Offset.zero, radius: 60),
           0,
           math.pi * 0.62,
           false,
@@ -1021,58 +1049,62 @@ class _StatusAuraPainter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.2
             ..strokeCap = StrokeCap.round
-            ..color = Colors.white.withValues(alpha: dark ? 0.35 : 0.72),
+            ..color = tone.withValues(alpha: dark ? 0.55 : 0.70),
         );
         canvas.restore();
       case ConnectionStatus.connected:
         canvas.drawCircle(
           center,
-          h * (0.30 + 0.025 * breath),
+          60 + 2.5 * breath,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.2
-            ..color = Colors.white.withValues(alpha: dark ? 0.14 : 0.38),
+            ..color = tone.withValues(alpha: dark ? 0.30 : 0.42),
+        );
+        canvas.drawCircle(
+          center,
+          74 + 3 * breath,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = tone.withValues(alpha: dark ? 0.14 : 0.20),
         );
         for (var i = 0; i < 3; i++) {
           final angle = phase * math.pi * 2 + i * math.pi * 2 / 3;
           final dot = Offset(
-            center.dx + math.cos(angle) * h * 0.34,
-            center.dy + math.sin(angle) * h * 0.20,
+            center.dx + math.cos(angle) * 67,
+            center.dy + math.sin(angle) * 67,
           );
           canvas.drawCircle(
             dot,
-            2.2,
-            Paint()..color = AppColors.brandSky.withValues(alpha: 0.65),
+            2.4,
+            Paint()..color = AppColors.brandSky.withValues(alpha: 0.75),
           );
         }
       case ConnectionStatus.error:
-        final warning = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2
-          ..color = tone.withValues(alpha: dark ? 0.24 : 0.18);
-        for (var i = 0; i < 3; i++) {
-          final x = w * (0.72 + i * 0.09);
-          canvas.drawLine(
-            Offset(x, h * 0.18),
-            Offset(x + h * 0.10, h * 0.70),
-            warning,
+        for (var i = 0; i < 2; i++) {
+          canvas.drawCircle(
+            center,
+            58.0 + i * 16,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2
+              ..color = tone.withValues(
+                alpha: (dark ? 0.30 : 0.24) * (1 - i * 0.4),
+              ),
           );
         }
     }
 
+    // State-change pulse: one ring that sweeps outward from the button.
     if (reveal < 1) {
-      final x = w * reveal;
-      final sweep = Rect.fromLTWH(x - h * 0.22, 0, h * 0.44, h);
-      canvas.drawRect(
-        sweep,
+      canvas.drawCircle(
+        center,
+        50 + (maxR - 50) * reveal,
         Paint()
-          ..shader = LinearGradient(
-            colors: [
-              Colors.white.withValues(alpha: 0),
-              Colors.white.withValues(alpha: dark ? 0.10 : 0.40),
-              Colors.white.withValues(alpha: 0),
-            ],
-          ).createShader(sweep),
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = tone.withValues(alpha: (1 - reveal) * 0.45),
       );
     }
   }
@@ -1307,7 +1339,7 @@ class _RecentActivity extends ConsumerWidget {
     final records = ref
         .watch(sessionHistoryProvider)
         .records
-        .take(3)
+        .take(5)
         .toList(growable: false);
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
@@ -1318,7 +1350,7 @@ class _RecentActivity extends ConsumerWidget {
             icon: AppIconName.recent,
             title: '最近活动',
             trailing: Text(
-              '最近 3 次',
+              '最近 5 次',
               style: TextStyle(fontSize: 10.5, color: scheme.outline),
             ),
           ),

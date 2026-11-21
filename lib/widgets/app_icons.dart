@@ -336,8 +336,9 @@ class _AppIconPainter extends CustomPainter {
   }
 
   void _pause(_Pen p) {
-    p.rrect(const Rect.fromLTRB(6.0, 5.2, 9.5, 18.8), 1.7, fill: soft);
-    p.rrect(const Rect.fromLTRB(11.3, 5.2, 14.8, 18.8), 1.7, fill: soft);
+    // Two bars centred on x = 12 with a wide 4.4-unit gap between them.
+    p.rrect(const Rect.fromLTRB(5.9, 5.4, 9.8, 18.6), 1.8, fill: soft);
+    p.rrect(const Rect.fromLTRB(14.2, 5.4, 18.1, 18.6), 1.8, fill: soft);
   }
 
   void _speed(_Pen p) {
