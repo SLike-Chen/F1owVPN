@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wordmark fills ~64% of its canvas; the 15% inset keeps it well inside the adaptive-icon safe zone so it no longer crowds the mask. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/f1ow_wordmark"
+    android:inset="15%" />
