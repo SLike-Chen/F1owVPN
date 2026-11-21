@@ -26,9 +26,14 @@ void main() {
     expect(find.text('搜索节点'), findsWidgets);
     expect(find.text('节点列表'), findsWidgets);
 
-    // 配置 and 日志 moved into 设置
+    // 配置 and 日志 moved into 设置. The page is longer than a phone screen
+    // now, so give the test a tall viewport instead of scrolling.
+    tester.view.physicalSize = const Size(800, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.tap(find.text('设置').last);
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('账户'), findsWidgets);
     expect(find.text('配置'), findsWidgets);
     expect(find.text('日志'), findsWidgets);
     expect(find.text('主题'), findsWidgets);

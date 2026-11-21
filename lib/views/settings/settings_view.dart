@@ -79,28 +79,81 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 style: TextStyle(
                   fontSize: 30,
                   height: 1.1,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.6,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
                   color: scheme.onSurface,
                 ),
               ),
             ),
-            AppGroup(
-              children: [
-                AppRow(
-                  title: session.email.isEmpty ? '未登录' : session.email,
-                  subtitle:
-                      '${ref.watch(nodesProvider).length} 个节点已缓存 · 凭据保存在本机',
-                  icon: AppIconName.account,
-                  iconColor: scheme.primary,
-                  showChevron: false,
-                  trailing: IconButton(
+            _section('账户'),
+            AppCard(
+              padding: const EdgeInsets.fromLTRB(16, 16, 10, 16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [AppColors.brandSky, scheme.primary],
+                      ),
+                    ),
+                    child: Text(
+                      session.email.isEmpty
+                          ? '?'
+                          : session.email.characters.first.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          session.email.isEmpty ? '未登录' : session.email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${ref.watch(nodesProvider).length} 个节点已缓存 · 凭据保存在本机',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
                     tooltip: '刷新节点',
                     onPressed: () =>
                         ref.read(sessionProvider.notifier).refreshNodes(),
                     icon: const AppIcon(AppIconName.refresh, size: 20),
                   ),
-                ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            AppGroup(
+              children: [
                 AppRow(
                   title: '连接密码',
                   subtitle: ref.watch(vpnCredentialProvider).hasPassword
@@ -135,59 +188,6 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   style: TextStyle(fontSize: 11.5, color: scheme.error),
                 ),
               ),
-            _section('通用'),
-            AppGroup(
-              children: [
-                AppRow(
-                  title: '配置',
-                  subtitle: '导入 .ovpn / .conf / .json，或手动填写',
-                  icon: AppIconName.config,
-                  trailing: _CountBadge(count: configs.length),
-                  showChevron: true,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ConfigsPage()),
-                  ),
-                ),
-                AppRow(
-                  title: '日志',
-                  subtitle: '查看隧道运行记录',
-                  icon: AppIconName.logs,
-                  trailing: _CountBadge(count: logs.length),
-                  showChevron: true,
-                  onTap: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute(builder: (_) => const LogsPage())),
-                ),
-              ],
-            ),
-            _section('外观'),
-            AppGroup(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '主题',
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -0.2,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _ThemeSegmented(
-                        mode: mode,
-                        onChanged: (value) =>
-                            ref.read(themeModeProvider.notifier).set(value),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
             _section('连接'),
             AppGroup(
               children: [
@@ -203,6 +203,31 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ),
                   showChevron: true,
                   onTap: _pickProtocol,
+                ),
+                AppRow(
+                  title: '协议说明与推荐',
+                  subtitle: '各协议的通俗介绍，以及该怎么选',
+                  icon: AppIconName.protocol,
+                  showChevron: true,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ProtocolsPage()),
+                  ),
+                ),
+                AppRow(
+                  title: '测速范围',
+                  subtitle: '点击节点页的测速按钮时，测哪些节点',
+                  icon: AppIconName.speed,
+                  trailing: Text(
+                    ref.watch(probeScopeProvider) == ProbeScope.all
+                        ? '所有节点'
+                        : '仅收藏节点',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  showChevron: true,
+                  onTap: _pickProbeScope,
                 ),
                 Column(
                   children: [
@@ -320,11 +345,57 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 ),
               ],
             ),
-            _section('协议状态'),
+            _section('外观'),
             AppGroup(
-              footer: 'OpenVPN、TLS HTTPS、TLS SMTP、SSH 共用同一套 OpenVPN 数据面；IPSec 使用内置 strongSwan（IKEv2）。',
               children: [
-                for (final p in ProtocolType.values) _ProtocolRow(protocol: p),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '主题',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -0.2,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      _ThemeSegmented(
+                        mode: mode,
+                        onChanged: (value) =>
+                            ref.read(themeModeProvider.notifier).set(value),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            _section('通用'),
+            AppGroup(
+              children: [
+                AppRow(
+                  title: '配置',
+                  subtitle: '导入 .ovpn / .conf / .json，或手动填写',
+                  icon: AppIconName.config,
+                  trailing: _CountBadge(count: configs.length),
+                  showChevron: true,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ConfigsPage()),
+                  ),
+                ),
+                AppRow(
+                  title: '日志',
+                  subtitle: '查看隧道运行记录',
+                  icon: AppIconName.logs,
+                  trailing: _CountBadge(count: logs.length),
+                  showChevron: true,
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute(builder: (_) => const LogsPage())),
+                ),
               ],
             ),
             _section('关于'),
@@ -368,6 +439,48 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       ),
     ),
   );
+
+  Future<void> _pickProbeScope() async {
+    final current = ref.read(probeScopeProvider);
+    final picked = await showModalBottomSheet<ProbeScope>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '测速范围',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(ctx).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+            for (final (scope, title, sub) in const [
+              (ProbeScope.all, '所有节点', '对全部节点测速，最全面'),
+              (ProbeScope.favorites, '仅收藏节点', '只测已收藏的节点和地区，更快'),
+            ])
+              ListTile(
+                title: Text(title),
+                subtitle: Text(sub),
+                trailing: scope == current
+                    ? const AppIcon(AppIconName.check, size: 18)
+                    : null,
+                onTap: () => Navigator.pop(ctx, scope),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) ref.read(probeScopeProvider.notifier).set(picked);
+  }
 
   Future<void> _pickProtocol() async {
     final current = ref.read(protocolProvider);
@@ -516,7 +629,13 @@ class _ThemeSegmented extends StatelessWidget {
                 bottom: 0,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: dark ? const Color(0xFF636366) : Colors.white,
+                    color: dark
+                        ? Color.lerp(
+                            AppColors.toneDark,
+                            AppColors.accentDark,
+                            0.42,
+                          )
+                        : Colors.white,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: dark
                         ? null
@@ -564,8 +683,8 @@ class _ThemeSegmented extends StatelessWidget {
   }
 }
 
-class _ProtocolRow extends StatelessWidget {
-  const _ProtocolRow({required this.protocol});
+class ProtocolRow extends StatelessWidget {
+  const ProtocolRow({super.key, required this.protocol});
 
   final ProtocolType protocol;
 
@@ -605,11 +724,10 @@ class _ProtocolRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  protocol.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  protocol.plainIntro,
                   style: TextStyle(
                     fontSize: 11.5,
+                    height: 1.35,
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
@@ -617,20 +735,36 @@ class _ProtocolRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(
-              color: status.color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-            ),
-            child: Text(
-              status.label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: status.color,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: status.color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  status.label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: status.color,
+                  ),
+                ),
               ),
-            ),
+              if (protocol.recommendation != null) ...[
+                const SizedBox(height: 5),
+                Text(
+                  protocol.recommendation!,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

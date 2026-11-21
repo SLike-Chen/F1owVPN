@@ -4,7 +4,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/design.dart';
 import '../../models/app_config.dart';
 import '../../models/protocol_type.dart';
 import '../../providers/app_providers.dart';
@@ -33,8 +32,8 @@ class ConfigsView extends ConsumerWidget {
                     '配置',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontSize: 30,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.6,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.8,
                     ),
                   ),
                   Text(
@@ -84,14 +83,6 @@ class ConfigsView extends ConsumerWidget {
                       constraints: const BoxConstraints(maxWidth: 460),
                       child: AppCard(
                         padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            scheme.primary.withValues(alpha: 0.06),
-                            appCardColor(context),
-                          ],
-                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -173,7 +164,8 @@ class ConfigsView extends ConsumerWidget {
                     final statusColor = c.ok
                         ? const Color(0xFF4CAF50)
                         : const Color(0xFFE53935);
-                    return Card(
+                    return AppCard(
+                      padding: EdgeInsets.zero,
                       child: ListTile(
                         leading: AppIcon(
                           c.protocol.icon,
