@@ -21,18 +21,25 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.os.Build;
+import android.os.SystemClock;
 
+import java.util.HashSet;
 import java.util.LinkedList;
+import java.util.Set;
 
 public class NetworkManager extends BroadcastReceiver implements Runnable
 {
+	private static final long INITIAL_BURST_GRACE_MS = 800L;
+
 	private final Context mContext;
 	private volatile boolean mRegistered;
+	private volatile long mRegisteredAtMs;
 	private ConnectivityManager.NetworkCallback mCallback;
 	private Thread mEventNotifier;
-	private int mConnectedNetworks = 0;
+	private final Set<Network> mNetworks = new HashSet<>();
 	private LinkedList<Boolean> mEvents = new LinkedList<>();
 
 	public NetworkManager(Context context)
@@ -48,11 +55,15 @@ public class NetworkManager extends BroadcastReceiver implements Runnable
 				{
 					synchronized (NetworkManager.this)
 					{
-						/* we expect this to be called if connected to at least one network during
-						 * callback registration */
-						mConnectedNetworks += 1;
-						mEvents.addLast(true);
-						NetworkManager.this.notifyAll();
+						boolean wasEmpty = mNetworks.isEmpty();
+						boolean added = mNetworks.add(network);
+						if (!added) return;
+						long elapsed = SystemClock.elapsedRealtime() - mRegisteredAtMs;
+						if (elapsed > INITIAL_BURST_GRACE_MS && wasEmpty)
+						{
+							mEvents.addLast(true);
+							NetworkManager.this.notifyAll();
+						}
 					}
 				}
 
@@ -61,10 +72,18 @@ public class NetworkManager extends BroadcastReceiver implements Runnable
 				{
 					synchronized (NetworkManager.this)
 					{
-						/* in particular mobile connections are disconnected overlapping with WiFi */
-						mConnectedNetworks -= 1;
-						mEvents.addLast(mConnectedNetworks > 0);
-						NetworkManager.this.notifyAll();
+						boolean removed = mNetworks.remove(network);
+						if (!removed) return;
+						if (mNetworks.isEmpty())
+						{
+							mEvents.addLast(false);
+							NetworkManager.this.notifyAll();
+						}
+						else if ((SystemClock.elapsedRealtime() - mRegisteredAtMs) > INITIAL_BURST_GRACE_MS)
+						{
+							mEvents.addLast(true);
+							NetworkManager.this.notifyAll();
+						}
 					}
 				}
 			};
@@ -73,17 +92,25 @@ public class NetworkManager extends BroadcastReceiver implements Runnable
 
 	public void Register()
 	{
-		mEvents.clear();
+		synchronized (this)
+		{
+			mEvents.clear();
+			mNetworks.clear();
+		}
+		mRegisteredAtMs = SystemClock.elapsedRealtime();
 		mRegistered = true;
 		mEventNotifier = new Thread(this);
 		mEventNotifier.start();
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
 		{
 			ConnectivityManager cm = mContext.getSystemService(ConnectivityManager.class);
-			/* while we only get events for the VPN network via registerDefaultNetworkCallback,
-			 * the default capabilities in the builder include NetworkCapabilities.NET_CAPABILITY_NOT_VPN */
-			NetworkRequest.Builder builder = new NetworkRequest.Builder();
-			cm.registerNetworkCallback(builder.build(), mCallback);
+			/* Track only real internet-capable underlying networks (ignores IMS/MMS/VPN)
+			 * so MOBIKE does not reset IKE_SA during transient cellular/Wi-Fi telemetry. */
+			NetworkRequest request = new NetworkRequest.Builder()
+					.addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+					.addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+					.build();
+			cm.registerNetworkCallback(request, mCallback);
 		}
 		else
 		{
@@ -112,6 +139,7 @@ public class NetworkManager extends BroadcastReceiver implements Runnable
 		mRegistered = false;
 		synchronized (this)
 		{
+			mNetworks.clear();
 			notifyAll();
 		}
 		try

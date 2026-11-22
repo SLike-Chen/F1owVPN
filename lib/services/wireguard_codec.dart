@@ -4,12 +4,19 @@ import '../models/tunnel_config.dart';
 ///  * `.conf` (INI) form — for display/export (private key can be masked by caller)
 ///  * `wg setconf` / UAPI form — the format the WireGuard GoBackend accepts.
 class WireGuardCodec {
-  static String toConf(WireGuardConfig c, {bool maskPrivateKey = false}) {
+  static String toConf(
+    WireGuardConfig c, {
+    bool maskPrivateKey = false,
+    String? excludePackage,
+  }) {
     final b = StringBuffer()
       ..writeln('[Interface]')
       ..writeln('PrivateKey = ${maskPrivateKey ? '***' : c.privateKey}');
     if (c.addresses.isNotEmpty) b.writeln('Address = ${c.addresses.join(', ')}');
     if (c.dns.isNotEmpty) b.writeln('DNS = ${c.dns.join(', ')}');
+    if (excludePackage != null && excludePackage.trim().isNotEmpty) {
+      b.writeln('ExcludedApplications = ${excludePackage.trim()}');
+    }
     for (final p in c.peers) {
       b
         ..writeln()

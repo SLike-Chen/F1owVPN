@@ -115,6 +115,7 @@ const _datacenterKeywords = <String>[
   'hosting',
   'host',
   'server',
+  'servers',
   'datacenter',
   'data center',
   'vps',
@@ -124,6 +125,11 @@ const _datacenterKeywords = <String>[
   'edgecast',
   'fastly',
   'cloudflare',
+  'idc',
+  'network limited',
+  'transit',
+  'backbone',
+  'telecom limited',
 ];
 
 const _mobileKeywords = <String>[
@@ -146,6 +152,20 @@ const _mobileKeywords = <String>[
   '5g',
   'lte',
 ];
+
+/// Returns true if organization/ISP/AS metadata matches known datacenter or IDC terms.
+bool looksLikeDatacenterText(String text) {
+  final lower = text.toLowerCase();
+  if (lower.trim().isEmpty) return false;
+  return _datacenterKeywords.any(lower.contains);
+}
+
+/// Returns true if organization/ISP metadata matches known mobile carrier terms.
+bool looksLikeMobileText(String text) {
+  final lower = text.toLowerCase();
+  if (lower.trim().isEmpty) return false;
+  return _mobileKeywords.any(lower.contains);
+}
 
 /// Heuristic that mirrors what commercial IP-intelligence screens show. It is
 /// deliberately conservative: unknown stays unknown rather than claiming a
@@ -184,7 +204,12 @@ Future<IpEndpoint?> lookupIpEndpoint(
     final resolved = await _resolve(target, timeout);
     if (resolved != null) target = resolved;
   }
+  const ipApiFields =
+      'status,country,countryCode,city,isp,org,as,asname,mobile,proxy,hosting,query';
   final queries = <String>[
+    target.isEmpty
+        ? 'http://ip-api.com/json/?fields=$ipApiFields'
+        : 'http://ip-api.com/json/${Uri.encodeComponent(target)}?fields=$ipApiFields',
     target.isEmpty
         ? 'https://ipwho.is/'
         : 'https://ipwho.is/${Uri.encodeComponent(target)}',
@@ -229,7 +254,7 @@ Future<Map<String, dynamic>?> _getJson(String url, Duration timeout) async {
   final client = HttpClient()..connectionTimeout = timeout;
   try {
     final request = await client.getUrl(Uri.parse(url)).timeout(timeout);
-    request.headers.set(HttpHeaders.userAgentHeader, 'F1ow/0.7.1 (Android)');
+    request.headers.set(HttpHeaders.userAgentHeader, 'F1ow/1.0.0 (Android)');
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     final response = await request.close().timeout(timeout);
     if (response.statusCode != 200) return null;
@@ -242,6 +267,44 @@ Future<Map<String, dynamic>?> _getJson(String url, Duration timeout) async {
 }
 
 IpEndpoint? _parse(Map<String, dynamic> json, {bool hosted = false}) {
+  // ip-api.com (provides real hosting/proxy/mobile + AS name signals)
+  if ('${json['status'] ?? ''}'.toLowerCase() == 'success' &&
+      json.containsKey('query')) {
+    final org = '${json['org'] ?? ''}'.trim();
+    final isp = '${json['isp'] ?? ''}'.trim();
+    final asRaw = '${json['as'] ?? ''}'.trim();
+    final asname = '${json['asname'] ?? ''}'.trim();
+    final asnMatch = RegExp(r'^(AS\d+)', caseSensitive: false).firstMatch(asRaw);
+    final asn = asnMatch?.group(1)?.toUpperCase() ?? '';
+    final hosting = json['hosting'] == true;
+    final proxy = json['proxy'] == true;
+    final mobile = json['mobile'] == true;
+    final meta = '$org $isp $asRaw $asname';
+
+    final EndpointKind kind;
+    if (hosting || proxy || looksLikeDatacenterText(meta)) {
+      kind = EndpointKind.datacenter;
+    } else if (mobile || looksLikeMobileText(meta)) {
+      kind = EndpointKind.mobile;
+    } else if (hosted) {
+      kind = EndpointKind.datacenter;
+    } else {
+      kind = meta.trim().isEmpty
+          ? EndpointKind.unknown
+          : EndpointKind.residential;
+    }
+
+    return IpEndpoint(
+      ip: '${json['query'] ?? ''}',
+      countryCode: '${json['countryCode'] ?? ''}',
+      country: '${json['country'] ?? ''}',
+      city: '${json['city'] ?? ''}',
+      org: org.isNotEmpty ? org : isp,
+      asn: asn,
+      kind: kind,
+      latencyMs: null,
+    );
+  }
   // ipwho.is
   if (json['success'] == true || json.containsKey('connection')) {
     final connection = json['connection'];

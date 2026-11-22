@@ -22,19 +22,31 @@ class NodesView extends ConsumerStatefulWidget {
 
 class _NodesViewState extends ConsumerState<NodesView> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   String _query = '';
   bool _probing = false;
   bool _sortByLatency = false;
   final Set<String> _probingHosts = {};
 
+  void _unfocusSearch() {
+    if (_searchFocus.hasFocus) {
+      _searchFocus.unfocus();
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(tabIndexProvider, (previous, next) {
+      if (next != 1) _unfocusSearch();
+    });
     final nodes = ref.watch(nodesProvider);
     final selectedHost = ref.watch(
       selectedNodeProvider.select((n) => n?.host),
@@ -170,7 +182,11 @@ class _NodesViewState extends ConsumerState<NodesView> {
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
               child: TextField(
                 controller: _search,
+                focusNode: _searchFocus,
+                textInputAction: TextInputAction.search,
                 onChanged: (v) => setState(() => _query = v),
+                onSubmitted: (_) => _unfocusSearch(),
+                onTapOutside: (_) => _unfocusSearch(),
                 decoration: InputDecoration(
                   hintText: '搜索节点',
                   prefixIcon: const Padding(
@@ -185,6 +201,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                           onPressed: () {
                             _search.clear();
                             setState(() => _query = '');
+                            _unfocusSearch();
                           },
                           icon: const AppIcon(
                             AppIconName.close,
@@ -213,6 +230,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                     icon: AppIconName.sort,
                     color: _sortByLatency ? scheme.primary : null,
                     onTap: () {
+                      _unfocusSearch();
                       HapticFeedback.selectionClick();
                       setState(() => _sortByLatency = !_sortByLatency);
                     },
@@ -235,6 +253,8 @@ class _NodesViewState extends ConsumerState<NodesView> {
                 child: filtered.isEmpty
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.only(bottom: 110),
                         children: [
                           SizedBox(
@@ -248,6 +268,8 @@ class _NodesViewState extends ConsumerState<NodesView> {
                       )
                     : CustomScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         slivers: [
                           if (pinned.isNotEmpty) ...[
                             SliverPadding(
@@ -337,7 +359,10 @@ class _NodesViewState extends ConsumerState<NodesView> {
         borderRadius: BorderRadius.circular(14),
         child: child,
       ),
-      onReorderStart: (_) => HapticFeedback.mediumImpact(),
+      onReorderStart: (_) {
+        _unfocusSearch();
+        HapticFeedback.mediumImpact();
+      },
       onReorderItem: (oldIndex, newIndex) {
         HapticFeedback.selectionClick();
         ref
@@ -383,6 +408,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 
   void _select(VpnNode node) {
+    _unfocusSearch();
     HapticFeedback.selectionClick();
     ref.read(selectedNodeProvider.notifier).select(node);
     ScaffoldMessenger.of(context)
@@ -396,6 +422,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 
   void _toggleNodeFav(VpnNode node) {
+    _unfocusSearch();
     HapticFeedback.selectionClick();
     final favorites = ref.read(favoritesProvider);
     final now = favorites.contains('n:${node.host}');
@@ -411,6 +438,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 
   void _toggleCountryFav(VpnNode node) {
+    _unfocusSearch();
     HapticFeedback.selectionClick();
     final favorites = ref.read(favoritesProvider);
     final now = favorites.contains('c:${node.country}');
@@ -430,6 +458,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 
   Future<void> _refresh() async {
+    _unfocusSearch();
     HapticFeedback.selectionClick();
     await ref.read(sessionProvider.notifier).refreshNodes();
     if (!mounted) return;
@@ -447,6 +476,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 
   Future<void> _probeAll() async {
+    _unfocusSearch();
     final scope = ref.read(probeScopeProvider);
     Set<String>? only;
     if (scope == ProbeScope.favorites) {
@@ -492,6 +522,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
   }
 
   Future<void> _probeOne(VpnNode n) async {
+    _unfocusSearch();
     if (_probingHosts.contains(n.host)) return;
     HapticFeedback.selectionClick();
     setState(() => _probingHosts.add(n.host));

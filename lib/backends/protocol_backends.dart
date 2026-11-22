@@ -26,7 +26,7 @@ typedef InnerVpnFactory = TunnelBackend Function();
 /// their OUTER transport with real network code and report "transport established,
 /// data plane not wired" — never faking a full VPN connection.
 
-class WireGuardBackend extends BaseBackend {
+class WireGuardBackend extends BaseBackend implements TunnelStats {
   WireGuardBackend(LogSink log, {this.config, WireGuardNative? native})
     : _native = native ?? WireGuardNative(),
       super(ProtocolType.wireguard, log);
@@ -34,17 +34,37 @@ class WireGuardBackend extends BaseBackend {
   final WireGuardConfig? config;
   final WireGuardNative _native;
 
+  Timer? _statsTimer;
+  bool _stopRequested = false;
+  int _upBytes = 0;
+  int _downBytes = 0;
+  DateTime? _connectedAt;
+  DateTime? _lastSampleAt;
+
   @override
-  String get unimplementedReason => '未导入 WireGuard 配置（.conf），未验证。';
+  int get uploadBytes => _upBytes;
+
+  @override
+  int get downloadBytes => _downBytes;
+
+  @override
+  String get unimplementedReason => '未导入 WireGuard 配置（.conf），也未同步账号密钥。';
 
   @override
   Future<void> connect() async {
+    _stopRequested = false;
+    _statsTimer?.cancel();
+    _statsTimer = null;
+    _upBytes = 0;
+    _downBytes = 0;
+    _connectedAt = null;
+    _lastSampleAt = null;
     final cfg = config;
     if (cfg == null) {
       emit(
         snapshot.copyWith(
           status: ConnectionStatus.unverified,
-          message: '未导入 WireGuard 配置（.conf），未验证',
+          message: '未导入 WireGuard 配置（.conf），也未同步账号密钥，请先完成验证',
         ),
       );
       return;
@@ -67,29 +87,112 @@ class WireGuardBackend extends BaseBackend {
       );
       return;
     }
-    final r = await _native.up(name: 'f1ow0', uapi: WireGuardCodec.toUapi(cfg));
-    if (r == 'ok') {
-      emit(
-        snapshot.copyWith(
-          status: ConnectionStatus.unverified,
-          message: 'WireGuard 内核已 up（$r），但 TUN 数据面未验证',
-        ),
-      );
-    } else {
+    final granted = await _native.isPrepared() || await _native.prepare();
+    if (!granted) {
+      log(LogLevel.error, type.label, '已取消系统 VPN 授权');
       emit(
         snapshot.copyWith(
           status: ConnectionStatus.error,
-          message: 'WireGuard 启动失败：$r',
+          message: '已取消系统 VPN 授权',
+          protocol: type.label,
         ),
       );
-      log(LogLevel.error, type.label, 'WireGuard up 失败：$r');
+      return;
     }
+    final r = await _native.up(
+      name: 'f1ow0',
+      uapi: WireGuardCodec.toConf(
+        cfg,
+        excludePackage: OpenVPNBackend.appPackageId,
+      ),
+    );
+    if (r == 'ok') {
+      _connectedAt = DateTime.now();
+      _lastSampleAt = _connectedAt;
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.connected,
+          message: '已连接 · ${cfg.primaryEndpoint}',
+          protocol: type.label,
+          duration: Duration.zero,
+        ),
+      );
+      log(LogLevel.info, type.label, 'WireGuard 隧道已建立（${cfg.primaryEndpoint}）');
+      _statsTimer = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => unawaited(_pollStats()),
+      );
+    } else if (r == 'unimplemented') {
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.unverified,
+          message: '原生 WireGuard 内核未接入，未验证',
+        ),
+      );
+    } else {
+      final msg = r == 'denied' ? '已取消系统 VPN 授权' : 'WireGuard 启动失败：$r';
+      emit(
+        snapshot.copyWith(
+          status: ConnectionStatus.error,
+          message: msg,
+          protocol: type.label,
+        ),
+      );
+      log(LogLevel.error, type.label, msg);
+    }
+  }
+
+  Future<void> _pollStats() async {
+    if (_stopRequested || snapshot.status != ConnectionStatus.connected) return;
+    final sample = await _native.stats();
+    if (_stopRequested || snapshot.status != ConnectionStatus.connected) return;
+    final now = DateTime.now();
+    var upBps = snapshot.uploadBytesPerSec;
+    var downBps = snapshot.downloadBytesPerSec;
+    if (sample != null) {
+      final prevAt = _lastSampleAt;
+      final dt = prevAt == null
+          ? 1.0
+          : now.difference(prevAt).inMilliseconds / 1000.0;
+      if (dt > 0.1) {
+        final upDelta = sample.txBytes - _upBytes;
+        final downDelta = sample.rxBytes - _downBytes;
+        upBps = upDelta > 0 ? (upDelta / dt).round() : 0;
+        downBps = downDelta > 0 ? (downDelta / dt).round() : 0;
+      }
+      _upBytes = sample.txBytes;
+      _downBytes = sample.rxBytes;
+      _lastSampleAt = now;
+    }
+    final dur = _connectedAt == null
+        ? snapshot.duration
+        : now.difference(_connectedAt!);
+    emit(
+      snapshot.copyWith(
+        duration: dur,
+        uploadBytesPerSec: upBps,
+        downloadBytesPerSec: downBps,
+        totalUploadBytes: _upBytes,
+        totalDownloadBytes: _downBytes,
+      ),
+    );
   }
 
   @override
   Future<void> disconnect() async {
+    _stopRequested = true;
+    _statsTimer?.cancel();
+    _statsTimer = null;
     await _native.down();
     emit(ConnectionSnapshot.idle.copyWith(protocol: type.label));
+  }
+
+  @override
+  Future<void> dispose() async {
+    _stopRequested = true;
+    _statsTimer?.cancel();
+    _statsTimer = null;
+    await super.dispose();
   }
 }
 
@@ -479,6 +582,7 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
   StreamSubscription<Map<String, int>>? _trafficSub;
   Timer? _connectTimeout;
   bool _stopRequested = false;
+  bool _handlingError = false;
 
   int _upBytes = 0;
   int _downBytes = 0;
@@ -499,6 +603,7 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
   @override
   Future<void> connect() async {
     _stopRequested = false;
+    _handlingError = false;
     _connectTimeout?.cancel();
     final p = profile;
     if (p == null) {
@@ -551,8 +656,17 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
       username: user,
       password: pass,
       remoteId: p.serverIdentity,
-      localId: user,
+      localId: p.localId,
       name: p.name,
+      suppressCertReqs: !p.certReq,
+      disableCrl: p.disableCrl,
+      disableOcsp: p.disableOcsp,
+      strictRevocation: p.strictRevocation,
+      ikeProposal: p.ikeProposal,
+      espProposal: p.espProposal,
+      mtu: p.mtu,
+      port: p.port,
+      natKeepAlive: p.natKeepAlive ?? 20,
     );
     if (result != 'ok') {
       await _stateSub?.cancel();
@@ -581,10 +695,10 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
     switch (state) {
       case 0: // DISABLED
         _connectTimeout?.cancel();
-        if (_stopRequested ||
-            snapshot.status == ConnectionStatus.connected ||
-            snapshot.status == ConnectionStatus.disconnecting) {
+        if (_stopRequested || snapshot.status == ConnectionStatus.disconnecting) {
           emit(ConnectionSnapshot.idle.copyWith(protocol: type.label));
+        } else if (snapshot.status == ConnectionStatus.connected) {
+          unawaited(_reportUnexpectedDrop());
         }
       case 1: // CONNECTING
         emit(
@@ -596,6 +710,7 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
         );
       case 2: // CONNECTED
         _connectTimeout?.cancel();
+        _handlingError = false;
         _connectedAt = DateTime.now();
         emit(
           snapshot.copyWith(
@@ -615,15 +730,42 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
         );
       case 4: // error
         _connectTimeout?.cancel();
+        if (_handlingError || _stopRequested) return;
+        _handlingError = true;
         unawaited(_reportError());
     }
+  }
+
+  Future<void> _appendCharonLogTail() async {
+    final tail = await _native.charonLog();
+    if (tail.isNotEmpty) {
+      for (final line in tail.split('\n')) {
+        final trimmed = line.trim();
+        if (trimmed.isNotEmpty) {
+          log(LogLevel.debug, type.label, 'charon: $trimmed');
+        }
+      }
+    }
+  }
+
+  Future<void> _reportUnexpectedDrop() async {
+    log(LogLevel.warning, type.label, 'IKEv2 连接意外中断');
+    await _appendCharonLogTail();
+    if (_stopRequested) return;
+    emit(
+      snapshot.copyWith(
+        status: ConnectionStatus.error,
+        message: 'IKEv2 连接意外中断，请重试或查看日志',
+        protocol: type.label,
+      ),
+    );
   }
 
   Future<void> _reportError() async {
     final code = await _native.charonError();
     final message = switch (code) {
       1 => '账号或密码被服务器拒绝',
-      2 => 'IKEv2 服务器证书未受信任（FlowVPN 未下发 CA）',
+      2 => 'IKEv2 服务器证书校验未通过，请查看日志中的详细原因',
       3 => '无法解析服务器地址',
       4 => '服务器不可达，请更换节点',
       6 => '缺少连接密码，请重新验证账号',
@@ -631,14 +773,9 @@ class Ikev2Backend extends BaseBackend implements TunnelStats {
       _ => 'IKEv2 连接失败，请查看日志',
     };
     log(LogLevel.error, type.label, 'IKEv2 错误 ${code ?? '?'}：$message');
-    if (code == 2) {
-      log(
-        LogLevel.warning,
-        type.label,
-        '节点证书由 FlowVPN 私有 CA 现签现发，接口未提供根证书；'
-        '这条链路上请改用 TLS HTTPS / TLS SMTP / SSH，出口节点相同。',
-      );
-    }
+    await _appendCharonLogTail();
+    unawaited(_native.stop());
+    if (_stopRequested) return;
     emit(
       snapshot.copyWith(
         status: ConnectionStatus.error,

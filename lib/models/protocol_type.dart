@@ -39,8 +39,8 @@ enum ProtocolType {
     openvpn => '网络畅通时传输速度较快',
     tlsSmtp => 'TLS HTTPS 无法连接时的备用方案',
     ssh => '适用于限制较严格的网络环境',
-    ikev2 => '因缺少服务端证书，当前暂不可用',
-    wireguard => '当前版本尚未接入，暂不支持',
+    ikev2 => '部分节点握手较慢，日常建议首选 TLS HTTPS',
+    wireguard => '官方节点限速明显，当前版本暂不开放',
   };
 
   /// Plain-language description for ordinary users (settings page).
@@ -49,8 +49,8 @@ enum ProtocolType {
     openvpn => '经典通用协议，传输效率较高；但在部分校园网、企业网或受限网络中可能无法连接，网络畅通时速度表现更佳。',
     tlsSmtp => '采用邮件加密通道样式传输。当 TLS HTTPS 无法连接时，可切换为此协议作为备用方案。',
     ssh => '通过加密远程通道转发数据，适用于限制较为严格的网络环境，连接速度通常略慢于常规协议。',
-    ikev2 => '系统原生支持的轻量协议，兼顾续航与网络切换稳定性；因服务端暂未下发可信证书，目前暂不可用。',
-    wireguard => '新一代高性能轻量协议，当前版本尚未接入原生内核，暂不支持使用。',
+    ikev2 => '系统原生支持的轻量协议，兼顾续航与网络切换稳定性；受部分节点响应影响可能握手较慢，连不上时建议更换节点或改用 TLS HTTPS。',
+    wireguard => '新一代轻量协议；实测官方节点连接虽快但吞吐受限明显，当前版本暂不开放，日常建议使用 TLS HTTPS 或 OpenVPN。',
   };
 
   /// Short recommendation tag shown next to the protocol, or null.

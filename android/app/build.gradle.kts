@@ -23,8 +23,8 @@ android {
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
-        versionCode = System.getenv("F1OW_VERSION_CODE")?.toIntOrNull() ?: 7
-        versionName = System.getenv("F1OW_VERSION_NAME") ?: "0.7.1"
+        versionCode = System.getenv("F1OW_VERSION_CODE")?.toIntOrNull() ?: 10
+        versionName = System.getenv("F1OW_VERSION_NAME") ?: "1.0.0"
     }
 
     buildTypes {
@@ -61,4 +61,6 @@ dependencies {
     // official FlowVPN app ships). Vendored because AGP 9 refuses to apply a
     // Kotlin plugin to a module living outside the project root.
     api(project(":ikev2"))
+    // Official WireGuard userspace tunnel library (GoBackend + config parser).
+    implementation("com.wireguard.android:tunnel:1.0.20260102")
 }

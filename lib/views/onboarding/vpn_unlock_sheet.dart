@@ -7,13 +7,21 @@ import '../../providers/credential_providers.dart';
 import '../../widgets/app_icons.dart';
 import '../../services/flow_portal.dart';
 
-Future<bool?> showVpnUnlockSheet(BuildContext context) {
+Future<bool?> showVpnUnlockSheet(
+  BuildContext context, {
+  bool requireWireGuard = false,
+  bool forceRefresh = false,
+}) {
+  FocusManager.instance.primaryFocus?.unfocus();
   return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => const VpnUnlockSheet(),
+    builder: (_) => VpnUnlockSheet(
+      requireWireGuard: requireWireGuard,
+      forceRefresh: forceRefresh,
+    ),
   );
 }
 
@@ -86,7 +94,14 @@ String animalLabel(String prompt) {
 }
 
 class VpnUnlockSheet extends ConsumerStatefulWidget {
-  const VpnUnlockSheet({super.key});
+  const VpnUnlockSheet({
+    super.key,
+    this.requireWireGuard = false,
+    this.forceRefresh = false,
+  });
+
+  final bool requireWireGuard;
+  final bool forceRefresh;
 
   @override
   ConsumerState<VpnUnlockSheet> createState() => _VpnUnlockSheetState();
@@ -94,13 +109,20 @@ class VpnUnlockSheet extends ConsumerStatefulWidget {
 
 class _VpnUnlockSheetState extends ConsumerState<VpnUnlockSheet> {
   int? _lastChoice;
+  bool _completed = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = ref.read(vpnCredentialProvider);
-      if (!state.hasPassword && state.challenge == null && !state.loading) {
+      final needsUnlock =
+          widget.forceRefresh ||
+          !state.hasPassword ||
+          (widget.requireWireGuard && !state.hasWireGuard);
+      if (needsUnlock &&
+          (widget.forceRefresh || state.challenge == null) &&
+          !state.loading) {
         ref.read(vpnCredentialProvider.notifier).start();
       }
     });
@@ -112,6 +134,7 @@ class _VpnUnlockSheetState extends ConsumerState<VpnUnlockSheet> {
     final ok = await ref.read(vpnCredentialProvider.notifier).choose(index);
     if (!mounted) return;
     if (ok) {
+      _completed = true;
       HapticFeedback.mediumImpact();
     } else {
       setState(() => _lastChoice = null);
@@ -123,6 +146,10 @@ class _VpnUnlockSheetState extends ConsumerState<VpnUnlockSheet> {
     final scheme = Theme.of(context).colorScheme;
     final state = ref.watch(vpnCredentialProvider);
     final challenge = state.challenge;
+    final ready =
+        state.hasPassword &&
+        (!widget.requireWireGuard || state.hasWireGuard) &&
+        (!widget.forceRefresh || _completed);
 
     return DraggableScrollableSheet(
       initialChildSize: 0.86,
@@ -174,12 +201,16 @@ class _VpnUnlockSheetState extends ConsumerState<VpnUnlockSheet> {
               duration: const Duration(milliseconds: 260),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
-              child: state.hasPassword
-                  ? _SuccessBody(onDone: () => Navigator.of(context).pop(true))
+              child: ready
+                  ? _SuccessBody(
+                      onDone: () => Navigator.of(context).pop(true),
+                    )
                   : _CaptchaBody(
                       state: state,
                       challenge: challenge,
                       lastChoice: _lastChoice,
+                      requireWireGuard:
+                          widget.requireWireGuard || widget.forceRefresh,
                       onChoose: _choose,
                       onRetry: () =>
                           ref.read(vpnCredentialProvider.notifier).start(),
@@ -228,6 +259,7 @@ class _SuccessBody extends StatelessWidget {
         const SizedBox(height: 18),
         Text(
           '连接密码已获取',
+          textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
@@ -254,6 +286,7 @@ class _CaptchaBody extends StatelessWidget {
     required this.state,
     required this.challenge,
     required this.lastChoice,
+    required this.requireWireGuard,
     required this.onChoose,
     required this.onRetry,
   });
@@ -261,6 +294,7 @@ class _CaptchaBody extends StatelessWidget {
   final VpnCredentialState state;
   final PortalCaptchaChallenge? challenge;
   final int? lastChoice;
+  final bool requireWireGuard;
   final ValueChanged<int> onChoose;
   final VoidCallback onRetry;
 
@@ -287,8 +321,10 @@ class _CaptchaBody extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'FlowVPN 网页端要求完成一次人机验证才会下发连接密码。'
-                  '选对下面的图片即可，之后不会再询问。',
+                  requireWireGuard
+                      ? '完成一次人机验证即可同步连接密码与 WireGuard 密钥，选对下面的图片即可。'
+                      : 'FlowVPN 网页端要求完成一次人机验证才会下发连接密码。'
+                        '选对下面的图片即可，之后不会再询问。',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: scheme.onPrimaryContainer,
                     height: 1.45,

@@ -28,6 +28,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.Bundle;
@@ -72,6 +73,7 @@ import java.util.SortedSet;
 import java.util.UUID;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 
 import com.orban.ikev2_vpn.R;
@@ -116,7 +118,9 @@ public class CharonVpnService extends VpnService implements Runnable, VpnStateSe
             }
             /* we are now ready to start the handler thread */
             mService.registerListener(CharonVpnService.this);
-            mConnectionHandler.start();
+            if (!mConnectionHandler.isAlive()) {
+                mConnectionHandler.start();
+            }
         }
     };
 
@@ -152,10 +156,17 @@ public class CharonVpnService extends VpnService implements Runnable, VpnStateSe
                     // Connection
                     profile.setGateway(bundle.getString("Server"));
                     if (bundle.containsKey("Port")) profile.setPort(bundle.getInt("Port"));
+                    profile.setNATKeepAlive(
+                            bundle.containsKey("NATKeepAlive") ? bundle.getInt("NATKeepAlive") : 20);
                     profile.setUsername(bundle.getString("Username"));
                     profile.setPassword(bundle.getString("Password"));
-                    profile.setLocalId(bundle.getString("LocalId"));
+                    String localId = bundle.getString("LocalId");
+                    if (localId != null && !localId.isEmpty()) profile.setLocalId(localId);
                     profile.setRemoteId(bundle.getString("RemoteId"));
+                    String ikeProposal = bundle.getString("IkeProposal");
+                    if (ikeProposal != null && !ikeProposal.isEmpty()) profile.setIkeProposal(ikeProposal);
+                    String espProposal = bundle.getString("EspProposal");
+                    if (espProposal != null && !espProposal.isEmpty()) profile.setEspProposal(espProposal);
                     profile.setVpnType(VpnType.fromIdentifier(bundle.getString("VpnType")));
 
                     profile.setSelectedAppsHandling(SelectedAppsHandling.SELECTED_APPS_DISABLE);
@@ -168,6 +179,11 @@ public class CharonVpnService extends VpnService implements Runnable, VpnStateSe
                 deleteFile(LOG_FILE);
             }
             setNextProfile(profile);
+            if (profile != null) {
+                /* Promote to foreground synchronously to satisfy Android 12+ startForegroundService SLA. */
+                mShowNotification = true;
+                startForegroundCompat(buildNotification(false));
+            }
         }
         return START_NOT_STICKY;
     }
@@ -323,6 +339,13 @@ public class CharonVpnService extends VpnService implements Runnable, VpnStateSe
         }
     }
 
+    private void startForegroundCompat(Notification notification) {
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED
+                : 0;
+        ServiceCompat.startForeground(this, VPN_STATE_NOTIFICATION_ID, notification, type);
+    }
+
     /**
      * Add a permanent notification while we are connected to avoid the service getting killed by
      * the system when low on memory.
@@ -332,7 +355,7 @@ public class CharonVpnService extends VpnService implements Runnable, VpnStateSe
             @Override
             public void run() {
                 mShowNotification = true;
-                startForeground(VPN_STATE_NOTIFICATION_ID, buildNotification(false));
+                startForegroundCompat(buildNotification(false));
             }
         });
     }
@@ -371,13 +394,15 @@ public class CharonVpnService extends VpnService implements Runnable, VpnStateSe
      * Build a notification matching the current state
      */
     private Notification buildNotification(boolean publicVersion) {
-        VpnProfile profile = mService.getProfile();
-        State state = mService.getState();
-        ErrorState error = mService.getErrorState();
+        VpnProfile profile = mNextProfile != null
+                ? mNextProfile
+                : (mService != null ? mService.getProfile() : mCurrentProfile);
+        State state = mService != null ? mService.getState() : State.CONNECTING;
+        ErrorState error = mService != null ? mService.getErrorState() : ErrorState.NO_ERROR;
         String name = "";
         boolean add_action = false;
 
-        if (profile != null) {
+        if (profile != null && profile.getName() != null) {
             name = profile.getName();
         }
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, NOTIFICATION_CHANNEL)

@@ -32,6 +32,10 @@ void main() {
         ),
         EndpointKind.datacenter,
       );
+      expect(
+        looksLikeDatacenterText('AS138968 rainbow network limited RAINBOWIDC-AS-AP'),
+        isTrue,
+      );
     });
   });
 

@@ -12,6 +12,7 @@ final flowPortalProvider = Provider<FlowPortalClient>((ref) {
 class VpnCredentialState {
   const VpnCredentialState({
     this.hasPassword = false,
+    this.hasWireGuard = false,
     this.loading = false,
     this.submitting = false,
     this.challenge,
@@ -20,6 +21,7 @@ class VpnCredentialState {
   });
 
   final bool hasPassword;
+  final bool hasWireGuard;
   final bool loading;
   final bool submitting;
   final PortalCaptchaChallenge? challenge;
@@ -28,6 +30,7 @@ class VpnCredentialState {
 
   VpnCredentialState copyWith({
     bool? hasPassword,
+    bool? hasWireGuard,
     bool? loading,
     bool? submitting,
     PortalCaptchaChallenge? challenge,
@@ -38,6 +41,7 @@ class VpnCredentialState {
   }) {
     return VpnCredentialState(
       hasPassword: hasPassword ?? this.hasPassword,
+      hasWireGuard: hasWireGuard ?? this.hasWireGuard,
       loading: loading ?? this.loading,
       submitting: submitting ?? this.submitting,
       challenge: clearChallenge ? null : (challenge ?? this.challenge),
@@ -68,11 +72,14 @@ class VpnCredentialController extends Notifier<VpnCredentialState> {
   Future<void> refresh() async {
     final storage = ref.read(storageServiceProvider);
     String? password;
+    bool hasWg = false;
     try {
       password = await storage.readVpnPassword();
+      hasWg = await storage.readWireGuardAccount() != null;
     } catch (_) {}
     state = state.copyWith(
       hasPassword: password != null && password.isNotEmpty,
+      hasWireGuard: hasWg,
       loading: false,
     );
   }
@@ -118,10 +125,14 @@ class VpnCredentialController extends Notifier<VpnCredentialState> {
             choice: index,
           );
       switch (outcome) {
-        case PortalLoginSuccess(:final vpnPassword):
+        case PortalLoginSuccess(:final vpnPassword, :final wireGuard):
           await storage.saveVpnPassword(vpnPassword);
+          if (wireGuard != null) {
+            await storage.saveWireGuardAccount(wireGuard);
+          }
           state = state.copyWith(
             hasPassword: true,
+            hasWireGuard: wireGuard != null || state.hasWireGuard,
             submitting: false,
             justUnlocked: true,
             clearChallenge: true,

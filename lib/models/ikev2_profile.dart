@@ -17,6 +17,10 @@ class Ikev2Profile {
   final int? natKeepAlive;
   final List<String> includedSubnets;
   final List<String> excludedSubnets;
+  final bool certReq;
+  final bool disableCrl;
+  final bool disableOcsp;
+  final bool strictRevocation;
 
   const Ikev2Profile({
     required this.name,
@@ -33,6 +37,10 @@ class Ikev2Profile {
     this.natKeepAlive,
     this.includedSubnets = const [],
     this.excludedSubnets = const [],
+    this.certReq = true,
+    this.disableCrl = true,
+    this.disableOcsp = true,
+    this.strictRevocation = false,
   });
 
   /// Server identity for strongSwan / Android's Ikev2VpnProfile. `ss.php`
@@ -50,6 +58,10 @@ class Ikev2Profile {
       'connection.username': eapId ?? username,
       'connection.password': password,
       'connection.server_identity': serverIdentity,
+      'connection.certreq': '$certReq',
+      'global.crl': '${!disableCrl}',
+      'global.ocsp': '${!disableOcsp}',
+      'connection.strict_revocation': '$strictRevocation',
     };
     if (port != null) m['connection.port'] = '$port';
     if (remoteId != null && remoteId!.isNotEmpty) m['connection.remote_id'] = remoteId!;

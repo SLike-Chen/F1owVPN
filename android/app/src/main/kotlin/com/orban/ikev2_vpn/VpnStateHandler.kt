@@ -23,18 +23,25 @@ object VpnStateHandler : EventChannel.StreamHandler, VpnStateService.VpnStateLis
     private var eventSink: EventChannel.EventSink? = null
     // Will be registered when service bound successfully.
     var vpnStateService: VpnStateService? = null
+    private var lastSentState: Int? = null
 
     override fun stateChanged() {
-        if (vpnStateService?.errorState != VpnStateService.ErrorState.NO_ERROR)
-                handler.post { eventSink?.success(4) }
-        else eventSink?.success(vpnStateService?.state?.ordinal)
+        val svc = vpnStateService ?: return
+        val code =
+                if (svc.errorState != VpnStateService.ErrorState.NO_ERROR) 4
+                else svc.state.ordinal
+        if (code == lastSentState) return
+        lastSentState = code
+        handler.post { eventSink?.success(code) }
     }
 
     override fun onListen(p0: Any?, sink: EventChannel.EventSink) {
+        lastSentState = null
         eventSink = sink
     }
 
     override fun onCancel(p0: Any?) {
+        lastSentState = null
         eventSink = null
     }
 }

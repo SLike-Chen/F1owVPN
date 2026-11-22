@@ -215,6 +215,7 @@ class ConfigsView extends ConsumerWidget {
   }
 
   Future<void> _import(BuildContext context, WidgetRef ref) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final messenger = ScaffoldMessenger.of(context);
     try {
       final files = await FilePicker.pickFiles(
@@ -342,66 +343,76 @@ class ConfigsView extends ConsumerWidget {
   }
 
   Future<void> _manualAdd(BuildContext context, WidgetRef ref) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final nameCtrl = TextEditingController();
     final serverCtrl = TextEditingController();
     var proto = ProtocolType.ikev2;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSt) => AlertDialog(
-          title: const Text('手动添加配置'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: '名称'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: serverCtrl,
-                decoration: const InputDecoration(labelText: '服务器地址'),
-              ),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<ProtocolType>(
-                initialValue: proto,
-                decoration: const InputDecoration(labelText: '协议'),
-                items: [
-                  for (final p in ProtocolType.values)
-                    DropdownMenuItem(value: p, child: Text(p.label)),
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setSt) => AlertDialog(
+            title: const Text('手动添加配置'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: '名称'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: serverCtrl,
+                    decoration: const InputDecoration(labelText: '服务器地址'),
+                  ),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<ProtocolType>(
+                    initialValue: proto,
+                    decoration: const InputDecoration(labelText: '协议'),
+                    items: [
+                      for (final p in ProtocolType.values.where(
+                        (p) => p != ProtocolType.wireguard,
+                      ))
+                        DropdownMenuItem(value: p, child: Text(p.label)),
+                    ],
+                    onChanged: (v) => setSt(() => proto = v ?? proto),
+                  ),
                 ],
-                onChanged: (v) => setSt(() => proto = v ?? proto),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('添加'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('添加'),
-            ),
-          ],
         ),
-      ),
-    );
-    if (ok == true) {
-      ref
-          .read(configsProvider.notifier)
-          .add(
-            AppConfig(
-              name: nameCtrl.text.trim().isEmpty
-                  ? '未命名配置'
-                  : nameCtrl.text.trim(),
-              protocol: proto,
-              detail: serverCtrl.text.trim().isEmpty
-                  ? '待填写'
-                  : serverCtrl.text.trim(),
-              ok: true,
-            ),
-          );
+      );
+      if (ok == true) {
+        ref
+            .read(configsProvider.notifier)
+            .add(
+              AppConfig(
+                name: nameCtrl.text.trim().isEmpty
+                    ? '未命名配置'
+                    : nameCtrl.text.trim(),
+                protocol: proto,
+                detail: serverCtrl.text.trim().isEmpty
+                    ? '待填写'
+                    : serverCtrl.text.trim(),
+                ok: true,
+              ),
+            );
+      }
+    } finally {
+      nameCtrl.dispose();
+      serverCtrl.dispose();
     }
   }
 }

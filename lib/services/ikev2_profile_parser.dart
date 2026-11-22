@@ -11,11 +11,20 @@ class Ikev2ProfileParser {
       throw const FormatException('profile is not a JSON object');
     }
     final remote = (decoded['remote'] as Map<String, dynamic>?) ?? const {};
+    final revocation =
+        (remote['revocation'] as Map<String, dynamic>?) ?? const {};
     final local = (decoded['local'] as Map<String, dynamic>?) ?? const {};
     final split = (decoded['split-tunneling'] as Map<String, dynamic>?) ?? const {};
 
     final gateway = (remote['addr'] as String?) ?? '';
     if (gateway.isEmpty) throw const FormatException('missing remote.addr');
+
+    final certReq = remote['certreq'] is bool ? remote['certreq'] as bool : true;
+    final crl = revocation['crl'] is bool ? revocation['crl'] as bool : false;
+    final ocsp =
+        revocation['ocsp'] is bool ? revocation['ocsp'] as bool : false;
+    final strict =
+        revocation['strict'] is bool ? revocation['strict'] as bool : false;
 
     return Ikev2Profile(
       name: (decoded['name'] as String?) ?? gateway,
@@ -32,6 +41,10 @@ class Ikev2ProfileParser {
       natKeepAlive: _asInt(decoded['nat-keepalive']),
       includedSubnets: _stringList(split['subnets']),
       excludedSubnets: _stringList(split['excluded']),
+      certReq: certReq,
+      disableCrl: !crl,
+      disableOcsp: !ocsp,
+      strictRevocation: strict,
     );
   }
 

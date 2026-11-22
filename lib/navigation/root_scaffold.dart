@@ -24,6 +24,10 @@ class RootScaffold extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<int>(
+      tabIndexProvider,
+      (_, _) => FocusManager.instance.primaryFocus?.unfocus(),
+    );
     final index = ref.watch(tabIndexProvider);
     const pages = <Widget>[DashboardView(), NodesView(), SettingsView()];
     return Scaffold(
@@ -40,6 +44,7 @@ class RootScaffold extends ConsumerWidget {
         index: index,
         onSelect: (i) {
           if (i == index) return;
+          FocusManager.instance.primaryFocus?.unfocus();
           HapticFeedback.selectionClick();
           ref.read(tabIndexProvider.notifier).set(i);
         },

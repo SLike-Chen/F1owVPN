@@ -274,6 +274,8 @@ public class VpnStateService extends Service {
         }
         if (fromScratch) {
             /* reset if this is a manual retry or a new connection */
+            resetRetryTimer();
+            mError = ErrorState.NO_ERROR;
             mTimeoutProvider.reset();
         } else {    /* mark this as an automatic retry */
             profileInfo.putBoolean(CharonVpnService.KEY_IS_RETRY, true);
@@ -441,6 +443,9 @@ public class VpnStateService extends Service {
     private void resetRetryTimer() {
         mRetryTimeout = 0;
         mRetryIn = 0;
+        if (mHandler != null) {
+            mHandler.removeMessages(RETRY_MSG);
+        }
     }
 
     /**
@@ -482,24 +487,9 @@ public class VpnStateService extends Service {
         private long mRetry;
 
         private long getBaseTimeout(ErrorState error) {
-            switch (error) {
-                case AUTH_FAILED:
-                    return 10000;
-                case PEER_AUTH_FAILED:
-                    return 5000;
-                case LOOKUP_FAILED:
-                    return 5000;
-                case UNREACHABLE:
-                    return 5000;
-                case PASSWORD_MISSING:
-                    /* this needs user intervention (entering the password) */
-                    return 0;
-                case CERTIFICATE_UNAVAILABLE:
-                    /* if this is because the device has to be unlocked we might be able to reconnect */
-                    return 5000;
-                default:
-                    return 10000;
-            }
+            /* Flutter manages explicit user retries; suppress strongSwan's internal
+             * background auto-retry loop so it never races a fresh connect attempt. */
+            return 0;
         }
 
         /**

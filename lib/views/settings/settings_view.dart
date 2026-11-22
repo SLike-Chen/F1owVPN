@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +11,7 @@ import '../../widgets/app_card.dart';
 import '../../widgets/app_icons.dart';
 import '../../widgets/user_avatar.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
+import 'avatar_crop_page.dart';
 import 'settings_pages.dart';
 
 class SettingsView extends ConsumerStatefulWidget {
@@ -28,6 +28,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   final _sshTargetCtrl = TextEditingController();
   bool _loaded = false;
   bool _showAdvanced = false;
+
+  void _unfocus() => FocusManager.instance.primaryFocus?.unfocus();
 
   @override
   void initState() {
@@ -80,6 +82,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(18, 10, 18, 112),
           children: [
             Padding(
@@ -161,7 +164,13 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                       ? AppColors.connected
                       : scheme.onSurfaceVariant,
                   trailing: TextButton(
-                    onPressed: () => showVpnUnlockSheet(context),
+                    onPressed: () {
+                      _unfocus();
+                      showVpnUnlockSheet(
+                        context,
+                        forceRefresh: hasVpnPassword,
+                      );
+                    },
                     child: Text(hasVpnPassword ? '更新' : '立即获取'),
                   ),
                 ),
@@ -203,9 +212,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   subtitle: '了解各协议特点与适用场景',
                   icon: AppIconName.protocol,
                   showChevron: true,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ProtocolsPage()),
-                  ),
+                  onTap: () {
+                    _unfocus();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ProtocolsPage()),
+                    );
+                  },
                 ),
                 AppRow(
                   title: '测速范围',
@@ -266,6 +278,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                                       TextField(
                                         controller: _tlsHostCtrl,
                                         enabled: _loaded,
+                                        onTapOutside: (_) => _unfocus(),
                                         decoration: const InputDecoration(
                                           labelText: 'TLS 隧道主机',
                                           hintText: '留空则使用所选节点',
@@ -279,6 +292,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                                       TextField(
                                         controller: _tlsSniCtrl,
                                         enabled: _loaded,
+                                        onTapOutside: (_) => _unfocus(),
                                         decoration: const InputDecoration(
                                           labelText: 'TLS SNI',
                                           hintText: 'www.domain.com',
@@ -295,6 +309,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                                             child: TextField(
                                               controller: _sshPortCtrl,
                                               enabled: _loaded,
+                                              onTapOutside: (_) => _unfocus(),
                                               keyboardType:
                                                   TextInputType.number,
                                               decoration: const InputDecoration(
@@ -308,6 +323,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                                             child: TextField(
                                               controller: _sshTargetCtrl,
                                               enabled: _loaded,
+                                              onTapOutside: (_) => _unfocus(),
                                               keyboardType:
                                                   TextInputType.number,
                                               decoration: const InputDecoration(
@@ -374,9 +390,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   icon: AppIconName.config,
                   trailing: _CountBadge(count: configCount),
                   showChevron: true,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ConfigsPage()),
-                  ),
+                  onTap: () {
+                    _unfocus();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ConfigsPage()),
+                    );
+                  },
                 ),
                 AppRow(
                   title: '日志',
@@ -384,9 +403,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   icon: AppIconName.logs,
                   trailing: _CountBadge(count: logCount),
                   showChevron: true,
-                  onTap: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute(builder: (_) => const LogsPage())),
+                  onTap: () {
+                    _unfocus();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const LogsPage()),
+                    );
+                  },
                 ),
               ],
             ),
@@ -433,41 +455,57 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   );
 
   Future<void> _showAvatarSheet() async {
+    _unfocus();
     final hasAvatar = ref.read(avatarPathProvider) != null;
     final action = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '账户头像',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(ctx).colorScheme.onSurface,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.65,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '账户头像',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(ctx).colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ),
-            ),
-            ListTile(
-              leading: const AppIcon(AppIconName.file, size: 22),
-              title: const Text('从本地选择图片'),
-              subtitle: const Text('选择本地图片作为头像，保存于本机'),
-              onTap: () => Navigator.pop(ctx, 'pick'),
-            ),
-            if (hasAvatar)
-              ListTile(
-                leading: const AppIcon(AppIconName.refresh, size: 22),
-                title: const Text('恢复默认头像'),
-                onTap: () => Navigator.pop(ctx, 'reset'),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        leading: const AppIcon(AppIconName.file, size: 22),
+                        title: const Text('从本地选择图片'),
+                        subtitle: const Text('选择本地图片作为头像，保存于本机'),
+                        onTap: () => Navigator.pop(ctx, 'pick'),
+                      ),
+                      if (hasAvatar)
+                        ListTile(
+                          leading: const AppIcon(AppIconName.refresh, size: 22),
+                          title: const Text('恢复默认头像'),
+                          onTap: () => Navigator.pop(ctx, 'reset'),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            const SizedBox(height: 8),
-          ],
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -481,40 +519,35 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
 
   Future<void> _pickAvatar() async {
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      final files = await FilePicker.pickFiles(
-        type: FileType.image,
-        compressionQuality: 85,
-      );
-      if (files.isEmpty) return;
-      final f = files.first;
-      var saved = false;
-      final path = f.path;
-      if (path != null && path.isNotEmpty) {
-        saved = await ref
-            .read(avatarPathProvider.notifier)
-            .saveFromFile(path, extension: f.extension);
-      }
-      if (!saved) {
-        final bytes = await f.readAsBytes();
-        if (bytes.isNotEmpty) {
-          saved = await ref
-              .read(avatarPathProvider.notifier)
-              .saveFromBytes(bytes, extension: f.extension);
-        }
-      }
-      if (!mounted) return;
+    final picked = await ref.read(avatarPathProvider.notifier).pickSource();
+    if (!mounted || picked.cancelled) return;
+    if (!picked.ok) {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text(saved ? '头像已更新' : '头像保存失败，请重试')),
+          SnackBar(content: Text('头像选择失败：${picked.error ?? '请重试'}')),
         );
-    } catch (_) {
-      if (!mounted) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('头像保存失败，请重试')));
+      return;
     }
+
+    final source = picked.source!;
+    final res = await Navigator.of(context).push<AvatarPickResult>(
+      MaterialPageRoute(builder: (_) => AvatarCropPage(source: source)),
+    );
+    if (res == null || res.cancelled) {
+      await ref.read(avatarPathProvider.notifier).discardSource(source.path);
+      return;
+    }
+    if (!mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            res.saved ? '头像已更新' : '头像保存失败：${res.error ?? '请重试'}',
+          ),
+        ),
+      );
   }
 
   Future<void> _resetAvatar() async {
@@ -526,41 +559,57 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   }
 
   Future<void> _pickProbeScope() async {
+    _unfocus();
     final current = ref.read(probeScopeProvider);
     final picked = await showModalBottomSheet<ProbeScope>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '测速范围',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(ctx).colorScheme.onSurface,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.65,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '测速范围',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(ctx).colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ),
-            ),
-            for (final (scope, title, sub) in const [
-              (ProbeScope.all, '全部节点', '检测列表中的全部节点，结果更全面'),
-              (ProbeScope.favorites, '仅收藏节点', '仅检测已收藏的节点与地区，速度更快'),
-            ])
-              ListTile(
-                title: Text(title),
-                subtitle: Text(sub),
-                trailing: scope == current
-                    ? const AppIcon(AppIconName.check, size: 18)
-                    : null,
-                onTap: () => Navigator.pop(ctx, scope),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final (scope, title, sub) in const [
+                        (ProbeScope.all, '全部节点', '检测列表中的全部节点，结果更全面'),
+                        (ProbeScope.favorites, '仅收藏节点', '仅检测已收藏的节点与地区，速度更快'),
+                      ])
+                        ListTile(
+                          title: Text(title),
+                          subtitle: Text(sub),
+                          trailing: scope == current
+                              ? const AppIcon(AppIconName.check, size: 18)
+                              : null,
+                          onTap: () => Navigator.pop(ctx, scope),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            const SizedBox(height: 8),
-          ],
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -568,43 +617,59 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   }
 
   Future<void> _pickProtocol() async {
+    _unfocus();
     final current = ref.read(protocolProvider);
     final available = ProtocolType.values
         .where((p) => p != ProtocolType.wireguard)
         .toList(growable: false);
     final picked = await showModalBottomSheet<ProtocolType>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-              child: Row(
-                children: [
-                  Text(
-                    '默认协议',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(ctx).colorScheme.onSurface,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.75,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: Row(
+                  children: [
+                    Text(
+                      '默认协议',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(ctx).colorScheme.onSurface,
+                      ),
                     ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final p in available)
+                        ListTile(
+                          leading: AppIcon(p.icon, size: 25),
+                          title: Text(p.label),
+                          subtitle: Text(p.shortSummary),
+                          trailing: p == current
+                              ? const AppIcon(AppIconName.check, size: 18)
+                              : null,
+                          onTap: () => Navigator.pop(ctx, p),
+                        ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-            for (final p in available)
-              ListTile(
-                leading: AppIcon(p.icon, size: 25),
-                title: Text(p.label),
-                subtitle: Text(p.shortSummary),
-                trailing: p == current
-                    ? const AppIcon(AppIconName.check, size: 18)
-                    : null,
-                onTap: () => Navigator.pop(ctx, p),
-              ),
-            const SizedBox(height: 8),
-          ],
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       ),
     );
@@ -612,6 +677,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   }
 
   Future<void> _saveTunnel() async {
+    _unfocus();
     final storage = ref.read(storageServiceProvider);
     await storage.savePref(
       StorageService.kTlsTunnelHost,
@@ -632,6 +698,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
   }
 
   Future<void> _confirmLogout() async {
+    _unfocus();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -775,13 +842,12 @@ class ProtocolRow extends StatelessWidget {
 
   ({String label, Color color}) get _status => switch (protocol) {
     ProtocolType.openvpn ||
+    ProtocolType.ikev2 ||
     ProtocolType.tlsHttps ||
     ProtocolType.tlsSmtp ||
     ProtocolType.ssh => (label: '可用', color: AppColors.connected),
-    // strongSwan is bundled and negotiates, but FlowVPN's responder
-    // authenticates with a certificate it never publishes.
-    ProtocolType.ikev2 => (label: '待服务端证书', color: AppColors.warning),
-    _ => (label: '未接入', color: AppColors.danger),
+    // Official WireGuard endpoints are heavily rate-limited; disabled in UI for v1.0.
+    ProtocolType.wireguard => (label: '暂不开放', color: AppColors.warning),
   };
 
   @override

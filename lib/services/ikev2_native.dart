@@ -60,20 +60,43 @@ class Ikev2Native {
     String? remoteId,
     String? localId,
     String? name,
-    bool disableCertValidation = true,
+    bool suppressCertReqs = false,
+    bool disableCrl = true,
+    bool disableOcsp = true,
+    bool strictRevocation = false,
+    String? ikeProposal,
+    String? espProposal,
+    int? mtu,
+    int? port,
+    int? natKeepAlive,
   }) async {
     if (!_isAndroid) return 'unsupported';
     try {
-      final ok = await channel.invokeMethod<bool>('connect', <String, dynamic>{
+      final args = <String, dynamic>{
         'Type': 'IKEv2',
         'Server': server,
         'Username': username,
         'Password': password,
         'Name': name ?? 'F1ow',
         'RemoteId': (remoteId == null || remoteId.isEmpty) ? server : remoteId,
-        'LocalId': localId ?? username,
-        'DisableCertValidation': disableCertValidation,
-      });
+        'SuppressCertReqs': suppressCertReqs,
+        'DisableCrl': disableCrl,
+        'DisableOcsp': disableOcsp,
+        'StrictRevocation': strictRevocation,
+      };
+      if (localId != null && localId.isNotEmpty) {
+        args['LocalId'] = localId;
+      }
+      if (ikeProposal != null && ikeProposal.isNotEmpty) {
+        args['IkeProposal'] = ikeProposal;
+      }
+      if (espProposal != null && espProposal.isNotEmpty) {
+        args['EspProposal'] = espProposal;
+      }
+      if (mtu != null) args['MTU'] = mtu;
+      if (port != null) args['Port'] = port;
+      if (natKeepAlive != null) args['NATKeepAlive'] = natKeepAlive;
+      final ok = await channel.invokeMethod<bool>('connect', args);
       return (ok ?? false) ? 'ok' : 'denied';
     } catch (e) {
       return 'error: $e';
@@ -103,6 +126,15 @@ class Ikev2Native {
       return await channel.invokeMethod<int>('getCharonErrorState');
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<String> charonLog() async {
+    if (!_isAndroid) return '';
+    try {
+      return (await channel.invokeMethod<String>('getCharonLog')) ?? '';
+    } catch (_) {
+      return '';
     }
   }
 

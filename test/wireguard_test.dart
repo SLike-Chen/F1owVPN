@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:f1ow/backends/protocol_backends.dart';
+import 'package:f1ow/backends/tunnel_backend.dart';
 import 'package:f1ow/models/connection_state.dart';
 import 'package:f1ow/services/config_parsers.dart';
+import 'package:f1ow/services/flow_portal.dart';
 import 'package:f1ow/services/wireguard_codec.dart';
 import 'package:f1ow/services/wireguard_native.dart';
 
@@ -37,6 +39,68 @@ void main() {
       expect(uapi, contains('endpoint=nl.vpn.bewhere.co.uk:51820'));
       expect(uapi, contains('allowed_ip=0.0.0.0/0'));
       expect(uapi, contains('persistent_keepalive_interval=25'));
+    });
+
+    test('toConf appends ExcludedApplications when specified', () {
+      final c = ConfigParsers.parseWireGuard(_wg).value!;
+      final conf = WireGuardCodec.toConf(
+        c,
+        excludePackage: 'com.f1ow.slike.app',
+      );
+      expect(conf, contains('ExcludedApplications = com.f1ow.slike.app'));
+    });
+  });
+
+  group('FlowPortalClient WireGuard portal sync', () {
+    test('extracts key and IP from portal HTML and optional sample conf', () {
+      const html = '''
+<div class="server">
+  <a href="/vpn/client/downloadWireguard.php?pub=DUMMYPUB%3D&amp;priv=dGVzdHByaXZhdGVrZXkxMjM0NTY3ODkwMTIzNDU2Nzg%3D&amp;ip=10.211.222.99&amp;wgHost=dc21.jp.flow.host">Wireguard</a>
+</div>
+''';
+      final fromHtml = FlowPortalClient.parseWireGuardFromPortalHtml(html);
+      expect(fromHtml, isNotNull);
+      expect(
+        fromHtml!.privateKey,
+        'dGVzdHByaXZhdGVrZXkxMjM0NTY3ODkwMTIzNDU2Nzg=',
+      );
+      expect(fromHtml.address, '10.211.222.99');
+      expect(fromHtml.addressCidr, '10.211.222.99/32');
+      expect(fromHtml.endpointPort, 443);
+
+      const sample = '''
+[Interface]
+PrivateKey = samplePrivKey00000000000000000000000000000000=
+Address = 10.211.222.88/32
+DNS = 9.9.9.9
+
+[Peer]
+PublicKey = samplePeerPub0000000000000000000000000000000=
+AllowedIPs = 0.0.0.0/0
+Endpoint = dc1.hk.flow.host:8443
+PersistentKeepalive = 15
+''';
+      final fromSample = FlowPortalClient.parseWireGuardFromPortalHtml(
+        html,
+        sampleConf: sample,
+      );
+      expect(fromSample, isNotNull);
+      expect(
+        fromSample!.privateKey,
+        'samplePrivKey00000000000000000000000000000000=',
+      );
+      expect(fromSample.address, '10.211.222.88');
+      expect(
+        fromSample.peerPublicKey,
+        'samplePeerPub0000000000000000000000000000000=',
+      );
+      expect(fromSample.dns, '9.9.9.9');
+      expect(fromSample.endpointPort, 8443);
+      expect(fromSample.persistentKeepalive, 15);
+
+      final nodeCfg = fromSample.toNodeConfig('dc21.jp.flow.host');
+      expect(nodeCfg.primaryEndpoint, 'dc21.jp.flow.host:8443');
+      expect(nodeCfg.addresses, ['10.211.222.88/32']);
     });
   });
 
@@ -89,6 +153,47 @@ void main() {
       expect(b.snapshot.status, ConnectionStatus.unverified);
       expect(b.snapshot.message, contains('未接入'));
       await b.dispose();
+    });
+
+    test('mocked android GoBackend connects, exposes stats, and disconnects', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var downCalled = false;
+      String? passedConf;
+      messenger.setMockMethodCallHandler(WireGuardNative.channel, (call) async {
+        switch (call.method) {
+          case 'isSupported':
+            return true;
+          case 'isPrepared':
+            return true;
+          case 'up':
+            passedConf = (call.arguments as Map)['config'] as String?;
+            return 'ok';
+          case 'stats':
+            return <String, int>{'rxBytes': 2048, 'txBytes': 512};
+          case 'down':
+            downCalled = true;
+            return true;
+        }
+        return null;
+      });
+
+      final cfg = ConfigParsers.parseWireGuard(_wg).value!;
+      final b = WireGuardBackend(
+        (l, s, m) {},
+        config: cfg,
+        native: WireGuardNative(isAndroid: true),
+      );
+      expect(b, isA<TunnelStats>());
+      await b.connect();
+      expect(b.snapshot.status, ConnectionStatus.connected);
+      expect(passedConf, contains('ExcludedApplications = com.f1ow.slike.app'));
+      await b.disconnect();
+      expect(downCalled, isTrue);
+      expect(b.snapshot.status, ConnectionStatus.disconnected);
+      await b.dispose();
+      messenger.setMockMethodCallHandler(WireGuardNative.channel, null);
     });
   });
 }

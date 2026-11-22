@@ -18,6 +18,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
 
     expect(find.text('仪表盘'), findsNWidgets(2));
+    expect(find.text('IP 纯净度'), findsNothing);
     expect(find.text('首页'), findsNothing);
 
     // switch to 节点
@@ -50,6 +51,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('实现阶段'), findsOneWidget);
     expect(find.textContaining('已接入'), findsWidgets);
-    expect(find.textContaining('内核待接入'), findsWidgets);
+    expect(find.textContaining('暂不开放'), findsOneWidget);
   });
 }

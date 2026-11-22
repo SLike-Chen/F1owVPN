@@ -13,13 +13,14 @@ package com.orban.ikev2_vpn
 
 import android.app.Activity.RESULT_OK
 import android.app.Service
-import android.util.Log
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.net.VpnService
 import android.os.Bundle
 import android.os.IBinder
+import android.util.Log
 import androidx.annotation.NonNull
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -30,10 +31,13 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 import io.flutter.plugin.common.PluginRegistry
+import org.strongswan.android.logic.CharonVpnService
 import org.strongswan.android.logic.VpnStateService
+import java.io.File
 
 class FlutterVpnPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     private lateinit var activityBinding: ActivityPluginBinding
+    private var appContext: Context? = null
 
     /// The MethodChannel that will the communication between Flutter and native Android
     ///
@@ -45,29 +49,29 @@ class FlutterVpnPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     private lateinit var trafficHandler: TrafficStreamHandler
 
     private var vpnStateService: VpnStateService? = null
+    private var serviceBound = false
+    private val trafficStateListener =
+            VpnStateService.VpnStateListener {
+                val state = vpnStateService?.state
+                if (state == VpnStateService.State.CONNECTED) {
+                    trafficHandler.start()
+                } else if (state == VpnStateService.State.DISABLED) {
+                    trafficHandler.stop()
+                }
+            }
     private val vpnStateServiceConnection =
             object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName, service: IBinder) {
-                    vpnStateService = (service as VpnStateService.LocalBinder).service
-                    VpnStateHandler.vpnStateService = vpnStateService
-                    vpnStateService?.registerListener(VpnStateHandler)
-
-                    // ✅ Register traffic start/stop logic when connected/disconnected
-                    vpnStateService?.registerListener(
-                            object : VpnStateService.VpnStateListener {
-                                override fun stateChanged() {
-                                    val state = vpnStateService?.state
-                                    if (state == VpnStateService.State.CONNECTED) {
-                                        trafficHandler.start()
-                                    } else if (state == VpnStateService.State.DISABLED) {
-                                        trafficHandler.stop()
-                                    }
-                                }
-                            }
-                    )
+                    val bound = (service as VpnStateService.LocalBinder).service
+                    vpnStateService = bound
+                    VpnStateHandler.vpnStateService = bound
+                    bound.registerListener(VpnStateHandler)
+                    bound.registerListener(trafficStateListener)
                 }
 
                 override fun onServiceDisconnected(name: ComponentName) {
+                    vpnStateService?.unregisterListener(VpnStateHandler)
+                    vpnStateService?.unregisterListener(trafficStateListener)
                     vpnStateService = null
                     VpnStateHandler.vpnStateService = null
                 }
@@ -76,6 +80,8 @@ class FlutterVpnPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     override fun onAttachedToEngine(
             @NonNull flutterPluginBinding: FlutterPlugin.FlutterPluginBinding
     ) {
+        val ctx = flutterPluginBinding.applicationContext
+        appContext = ctx
         // Load charon bridge
         System.loadLibrary("androidbridge")
 
@@ -87,18 +93,30 @@ class FlutterVpnPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
         eventChannel = EventChannel(flutterPluginBinding.binaryMessenger, "flutter_vpn_states")
         eventChannel.setStreamHandler(VpnStateHandler)
 
-        trafficHandler = TrafficStreamHandler(flutterPluginBinding.applicationContext)
+        trafficHandler = TrafficStreamHandler(ctx)
         trafficChannel = EventChannel(flutterPluginBinding.binaryMessenger, "flutter_vpn_traffic")
         trafficChannel.setStreamHandler(trafficHandler)
 
-        flutterPluginBinding.applicationContext.bindService(
-                Intent(flutterPluginBinding.applicationContext, VpnStateService::class.java),
-                vpnStateServiceConnection,
-                Service.BIND_AUTO_CREATE
-        )
+        serviceBound =
+                ctx.bindService(
+                        Intent(ctx, VpnStateService::class.java),
+                        vpnStateServiceConnection,
+                        Service.BIND_AUTO_CREATE
+                )
     }
 
     override fun onDetachedFromEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
+        vpnStateService?.unregisterListener(VpnStateHandler)
+        vpnStateService?.unregisterListener(trafficStateListener)
+        VpnStateHandler.vpnStateService = null
+        vpnStateService = null
+        if (serviceBound) {
+            serviceBound = false
+            try {
+                binding.applicationContext.unbindService(vpnStateServiceConnection)
+            } catch (_: Exception) {}
+        }
+        appContext = null
         channel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
         trafficChannel.setStreamHandler(null)
@@ -168,16 +186,16 @@ class FlutterVpnPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 profileInfo.putString("Username", args["Username"] as String)
                 profileInfo.putString("Password", args["Password"] as String)
 
-                // Optional fields with smart defaults
+                // Optional fields
                 val server = args["Server"] as String
-                val username = args["Username"] as? String
-                
-                val remoteId = args["RemoteId"] as? String ?: server
-                val localId = args["LocalId"] as? String ?: username ?: ""
-
+                val remoteId = (args["RemoteId"] as? String)?.takeIf { it.isNotEmpty() } ?: server
                 profileInfo.putString("RemoteId", remoteId)
-                profileInfo.putString("LocalId", localId)
-                
+
+                val localId = (args["LocalId"] as? String)?.takeIf { it.isNotEmpty() }
+                if (localId != null) {
+                    profileInfo.putString("LocalId", localId)
+                }
+
                 if (args["Name"] != null) {
                     profileInfo.putString("Name", args["Name"] as String)
                 }
@@ -186,23 +204,39 @@ class FlutterVpnPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                     profileInfo.putString("Secret", args["Secret"] as String)
                 }
 
-                if (args.containsKey("MTU")) {
-                    profileInfo.putInt("MTU", args["MTU"] as Int)
+                (args["MTU"] as? Number)?.let { profileInfo.putInt("MTU", it.toInt()) }
+                (args["Port"] as? Number)?.let { profileInfo.putInt("Port", it.toInt()) }
+                (args["NATKeepAlive"] as? Number)?.let { profileInfo.putInt("NATKeepAlive", it.toInt()) }
+                (args["IkeProposal"] as? String)?.takeIf { it.isNotEmpty() }?.let {
+                    profileInfo.putString("IkeProposal", it)
                 }
-                if (args.containsKey("Port")) {
-                    profileInfo.putInt("Port", args["Port"] as Int)
+                (args["EspProposal"] as? String)?.takeIf { it.isNotEmpty() }?.let {
+                    profileInfo.putString("EspProposal", it)
                 }
-                // NOTE: Using "DisableCertValidation" (Capital D) to match flutter_vpn_method_channel.dart
-                val disableCertValidation = args["DisableCertValidation"] as? Boolean ?: false
+
+                val suppressCertReqs = args["SuppressCertReqs"] as? Boolean ?: false
+                val disableCrl = args["DisableCrl"] as? Boolean ?: true
+                val disableOcsp = args["DisableOcsp"] as? Boolean ?: true
+                val strictRevocation = args["StrictRevocation"] as? Boolean ?: false
                 var flags = 0
-                if (disableCertValidation) {
-                    // FLAGS_SUPPRESS_CERT_REQS (1) | FLAGS_DISABLE_CRL (2) | FLAGS_DISABLE_OCSP (4)
-                    flags = 7 
-                }
-                Log.i("FlutterVpnPlugin", "Connecting with Flags: $flags, DisableCertValidation: $disableCertValidation")
+                if (suppressCertReqs) flags = flags or 1 // FLAGS_SUPPRESS_CERT_REQS
+                if (disableCrl) flags = flags or 2 // FLAGS_DISABLE_CRL
+                if (disableOcsp) flags = flags or 4 // FLAGS_DISABLE_OCSP
+                if (strictRevocation) flags = flags or 8 // FLAGS_STRICT_REVOCATION
+                Log.i(
+                        "FlutterVpnPlugin",
+                        "Connecting with Flags: $flags (suppressCertReqs=$suppressCertReqs, disableCrl=$disableCrl, disableOcsp=$disableOcsp, strictRevocation=$strictRevocation)"
+                )
                 profileInfo.putInt("Flags", flags)
 
-                vpnStateService?.connect(profileInfo, true)
+                val service = vpnStateService
+                if (service == null) {
+                    Log.w("FlutterVpnPlugin", "VpnStateService is not bound yet; aborting connect")
+                    result.success(false)
+                    return
+                }
+
+                service.connect(profileInfo, true)
                 result.success(true)
             }
             "getCurrentState" -> {
@@ -211,7 +245,33 @@ class FlutterVpnPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
                 else result.success(vpnStateService?.state?.ordinal)
             }
             "getCharonErrorState" -> result.success(vpnStateService?.errorState?.ordinal)
-            "disconnect" -> vpnStateService?.disconnect()
+            "getCharonLog" -> {
+                val ctx = appContext
+                if (ctx == null) {
+                    result.success("")
+                    return
+                }
+                try {
+                    val file = File(ctx.filesDir, CharonVpnService.LOG_FILE)
+                    if (!file.exists()) {
+                        result.success("")
+                    } else {
+                        val tail =
+                                file.readLines()
+                                        .map { it.trim() }
+                                        .filter { it.isNotEmpty() }
+                                        .takeLast(25)
+                                        .joinToString("\n")
+                        result.success(tail)
+                    }
+                } catch (_: Exception) {
+                    result.success("")
+                }
+            }
+            "disconnect" -> {
+                vpnStateService?.disconnect()
+                result.success(true)
+            }
             else -> result.notImplemented()
         }
     }

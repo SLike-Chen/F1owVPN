@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../backends/protocol_backends.dart';
 import '../backends/tunnel_backend.dart';
@@ -20,7 +19,9 @@ import '../services/log_redaction.dart';
 import '../services/speed_meter.dart';
 import '../services/storage_service.dart';
 import '../services/flow_api.dart';
+import '../services/flow_portal.dart';
 import '../services/ikev2_profile_parser.dart';
+import '../views/settings/avatar_crop_page.dart';
 import 'traffic_providers.dart';
 
 final storageServiceProvider = Provider<StorageService>(
@@ -94,13 +95,66 @@ class TabIndexController extends Notifier<int> {
 }
 
 // ----------------------------------------------------------------------------
-// Local user avatar (persisted in app documents directory)
+// Local user avatar (picked and persisted natively in app-private storage)
 // ----------------------------------------------------------------------------
+class AvatarSource {
+  const AvatarSource({
+    required this.path,
+    required this.width,
+    required this.height,
+  });
+
+  final String path;
+  final int width;
+  final int height;
+}
+
+class AvatarSourcePickResult {
+  const AvatarSourcePickResult._({
+    this.source,
+    required this.cancelled,
+    this.error,
+  });
+
+  const AvatarSourcePickResult.ok(AvatarSource source)
+    : this._(source: source, cancelled: false);
+  const AvatarSourcePickResult.cancelled() : this._(cancelled: true);
+  const AvatarSourcePickResult.fail([String? error])
+    : this._(cancelled: false, error: error);
+
+  final AvatarSource? source;
+  final bool cancelled;
+  final String? error;
+
+  bool get ok => source != null && !cancelled;
+}
+
+class AvatarPickResult {
+  const AvatarPickResult._({
+    required this.saved,
+    required this.cancelled,
+    this.error,
+  });
+
+  const AvatarPickResult.ok() : this._(saved: true, cancelled: false);
+  const AvatarPickResult.cancelled() : this._(saved: false, cancelled: true);
+  const AvatarPickResult.fail([String? error])
+    : this._(saved: false, cancelled: false, error: error);
+
+  final bool saved;
+  final bool cancelled;
+  final String? error;
+}
+
 final avatarPathProvider = NotifierProvider<AvatarController, String?>(
   AvatarController.new,
 );
 
 class AvatarController extends Notifier<String?> {
+  static const MethodChannel _channel = MethodChannel(
+    'com.f1ow.slike.app/avatar',
+  );
+
   @override
   String? build() {
     unawaited(_load());
@@ -118,62 +172,93 @@ class AvatarController extends Notifier<String?> {
     } catch (_) {}
   }
 
-  static String _safeExt(String? extension) {
-    final cleaned = (extension ?? '').trim().toLowerCase().replaceAll('.', '');
-    return switch (cleaned) {
-      'png' || 'jpg' || 'jpeg' || 'webp' || 'gif' => cleaned,
-      _ => 'jpg',
-    };
-  }
-
-  Future<bool> saveFromFile(String sourcePath, {String? extension}) async {
-    final src = File(sourcePath);
-    if (!src.existsSync()) return false;
+  Future<AvatarSourcePickResult> pickSource() async {
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final ext = _safeExt(extension);
-      final destPath =
-          '${dir.path}${Platform.pathSeparator}f1ow_avatar_${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await src.copy(destPath);
-      await _commitPath(destPath);
-      return true;
-    } catch (_) {
-      return false;
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'pickAvatarSource',
+      );
+      if (raw == null) return const AvatarSourcePickResult.cancelled();
+      final path = '${raw['path'] ?? ''}'.trim();
+      final rawW = raw['width'];
+      final rawH = raw['height'];
+      final width = rawW is int ? rawW : int.tryParse('$rawW') ?? 0;
+      final height = rawH is int ? rawH : int.tryParse('$rawH') ?? 0;
+      if (path.isEmpty || !File(path).existsSync() || width <= 0 || height <= 0) {
+        return const AvatarSourcePickResult.fail('所选图片无法读取');
+      }
+      return AvatarSourcePickResult.ok(
+        AvatarSource(path: path, width: width, height: height),
+      );
+    } on PlatformException catch (e) {
+      final message = e.message?.trim();
+      final reason = (message != null && message.isNotEmpty) ? message : e.code;
+      ref.read(logProvider.notifier).add(LogLevel.warning, 'Avatar', reason);
+      return AvatarSourcePickResult.fail(reason);
+    } catch (e) {
+      final reason = '$e';
+      ref.read(logProvider.notifier).add(LogLevel.warning, 'Avatar', reason);
+      return AvatarSourcePickResult.fail(reason);
     }
   }
 
-  Future<bool> saveFromBytes(Uint8List bytes, {String? extension}) async {
-    if (bytes.isEmpty) return false;
+  Future<AvatarPickResult> cropAndSave({
+    required String sourcePath,
+    required NormalizedCropRect crop,
+    int quarterTurns = 0,
+  }) async {
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final ext = _safeExt(extension);
-      final destPath =
-          '${dir.path}${Platform.pathSeparator}f1ow_avatar_${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await File(destPath).writeAsBytes(bytes, flush: true);
-      await _commitPath(destPath);
-      return true;
-    } catch (_) {
-      return false;
+      final oldPath = state;
+      final path = await _channel.invokeMethod<String>('cropAndSaveAvatar', {
+        'sourcePath': sourcePath,
+        'left': crop.left,
+        'top': crop.top,
+        'right': crop.right,
+        'bottom': crop.bottom,
+        'quarterTurns': quarterTurns,
+      });
+      if (path == null || path.isEmpty) {
+        return const AvatarPickResult.cancelled();
+      }
+      if (!File(path).existsSync()) {
+        return const AvatarPickResult.fail('保存的文件不存在');
+      }
+      if (oldPath != null && oldPath.isNotEmpty) {
+        PaintingBinding.instance.imageCache.evict(
+          FileImage(File(oldPath)),
+        );
+      }
+      await ref
+          .read(storageServiceProvider)
+          .savePref(StorageService.kAvatarPath, path);
+      state = path;
+      return const AvatarPickResult.ok();
+    } on PlatformException catch (e) {
+      final message = e.message?.trim();
+      final reason = (message != null && message.isNotEmpty) ? message : e.code;
+      ref.read(logProvider.notifier).add(LogLevel.warning, 'Avatar', reason);
+      return AvatarPickResult.fail(reason);
+    } catch (e) {
+      final reason = '$e';
+      ref.read(logProvider.notifier).add(LogLevel.warning, 'Avatar', reason);
+      return AvatarPickResult.fail(reason);
     }
   }
 
-  Future<void> _commitPath(String destPath) async {
-    final oldPath = state;
-    if (oldPath != null && oldPath != destPath) {
-      try {
-        final oldFile = File(oldPath);
-        if (oldFile.existsSync()) await oldFile.delete();
-      } catch (_) {}
-    }
-    await ref
-        .read(storageServiceProvider)
-        .savePref(StorageService.kAvatarPath, destPath);
-    state = destPath;
+  Future<void> discardSource(String sourcePath) async {
+    try {
+      await _channel.invokeMethod<void>('discardAvatarSource', {
+        'sourcePath': sourcePath,
+      });
+    } catch (_) {}
   }
 
   Future<void> clear() async {
     final oldPath = state;
-    if (oldPath != null) {
+    try {
+      await _channel.invokeMethod<void>('deleteAvatar');
+    } catch (_) {}
+    if (oldPath != null && oldPath.isNotEmpty) {
+      PaintingBinding.instance.imageCache.evict(FileImage(File(oldPath)));
       try {
         final oldFile = File(oldPath);
         if (oldFile.existsSync()) await oldFile.delete();
@@ -340,11 +425,42 @@ class ProtocolController extends Notifier<ProtocolType> {
   @override
   // TLS on 443 is the transport that survives networks blocking TCP 1194,
   // so it is the safest default. Everything is still OpenVPN underneath.
-  ProtocolType build() => ProtocolType.tlsHttps;
+  ProtocolType build() {
+    unawaited(_load());
+    return ProtocolType.tlsHttps;
+  }
 
-  void set(ProtocolType p) {
+  Future<void> _load() async {
+    try {
+      final raw = await ref
+          .read(storageServiceProvider)
+          .readPref(StorageService.kDefaultProtocol);
+      if (raw == null || raw.isEmpty) return;
+      for (final p in ProtocolType.values) {
+        if (p.name == raw && p != ProtocolType.wireguard) {
+          if (state == ProtocolType.tlsHttps) {
+            state = p;
+          }
+          break;
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persist(ProtocolType p) async {
+    try {
+      await ref
+          .read(storageServiceProvider)
+          .savePref(StorageService.kDefaultProtocol, p.name);
+    } catch (_) {}
+  }
+
+  void set(ProtocolType p, {bool persist = true}) {
     if (state == p) return;
     state = p;
+    if (persist && p != ProtocolType.wireguard) {
+      unawaited(_persist(p));
+    }
     // Tear the previous engine down so the next tap starts cleanly instead of
     // talking to a backend that belongs to the protocol we just left.
     unawaited(ref.read(connectionProvider.notifier).handleProtocolChanged(p));
@@ -549,6 +665,7 @@ final connectionProvider =
 /// TCP port that decides whether a node is usable for this protocol.
 /// IKEv2 (UDP 500/4500) and WireGuard (UDP) cannot be probed with a TCP connect.
 int? latencyPortFor(ProtocolType protocol) => switch (protocol) {
+  ProtocolType.wireguard => 443,
   ProtocolType.openvpn => 1194,
   // IKEv2 itself is UDP 500/4500; TCP 443 is the reachability proxy the
   // official client also uses for its server-latency probe.
@@ -556,7 +673,6 @@ int? latencyPortFor(ProtocolType protocol) => switch (protocol) {
   ProtocolType.tlsHttps => 443,
   ProtocolType.tlsSmtp => 465,
   ProtocolType.ssh => 2222,
-  _ => null,
 };
 
 class ConnectionController extends Notifier<ConnectionSnapshot> {
@@ -620,10 +736,12 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     String? tlsSni;
     int? sshPort;
     int? sshTargetPort;
+    WireGuardAccountConfig? wgAccount;
     try {
       username = await storage.readUsername();
       password = await storage.readPassword();
       vpnPassword = await storage.readVpnPassword();
+      wgAccount = await storage.readWireGuardAccount();
       final th = await storage.readPref(StorageService.kTlsTunnelHost);
       if (th != null && th.trim().isNotEmpty) tlsHost = th.trim();
       final sni = await storage.readPref(StorageService.kTlsTunnelSni);
@@ -644,6 +762,14 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
       wg = cfg.wireGuard;
       ovpn = cfg.openVpn;
       ikev2 = cfg.ikev2;
+    }
+    if (proto == ProtocolType.wireguard && wg == null && wgAccount != null) {
+      wg = wgAccount.toNodeConfig(host);
+      _sink(
+        LogLevel.info,
+        proto.label,
+        '已按当前节点生成 WireGuard 配置（$host:${wgAccount.endpointPort}）',
+      );
     }
     // IKEv2 profiles are issued per node by ss.php; fetch one when the user
     // did not import a static profile of their own.
@@ -694,7 +820,7 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     await backend.connect();
     // ensure the final state is reflected deterministically (stream delivery is async)
     state = backend.snapshot;
-    if (state.status != ConnectionStatus.connected) {
+    if (!state.connected && !state.busy) {
       ref.read(activeNodeProvider.notifier).clear();
     }
     ref.read(trafficHistoryProvider.notifier).reset();

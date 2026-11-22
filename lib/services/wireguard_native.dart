@@ -2,11 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// Dart-side bridge to a native WireGuard backend (GoBackend / VpnService),
+/// Dart-side bridge to the official WireGuard Android `GoBackend`,
 /// exposed over a MethodChannel implemented in Kotlin (`MainActivity`).
-///
-/// The native kernel is NOT integrated in this build; the Kotlin handler answers
-/// `isSupported=false` / `unimplemented` so the UI stays honest (未验证).
 class WireGuardNative {
   WireGuardNative({bool? isAndroid})
     : _isAndroid = isAndroid ?? Platform.isAndroid;
@@ -26,7 +23,27 @@ class WireGuardNative {
     }
   }
 
-  /// Returns 'ok' | 'unimplemented' | 'unsupported' | 'error: ...'
+  Future<bool> isPrepared() async {
+    if (!_isAndroid) return false;
+    try {
+      final v = await channel.invokeMethod<bool>('isPrepared');
+      return v ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> prepare() async {
+    if (!_isAndroid) return false;
+    try {
+      final v = await channel.invokeMethod<bool>('prepare');
+      return v ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Returns 'ok' | 'denied' | 'unimplemented' | 'unsupported' | 'error: ...'
   Future<String> up({required String name, required String uapi}) async {
     if (!_isAndroid) return 'unsupported';
     try {
@@ -45,6 +62,22 @@ class WireGuardNative {
     try {
       await channel.invokeMethod<void>('down');
     } catch (_) {}
+  }
+
+  Future<({int rxBytes, int txBytes})?> stats() async {
+    if (!_isAndroid) return null;
+    try {
+      final raw = await channel.invokeMapMethod<String, dynamic>('stats');
+      if (raw == null) return null;
+      final rx = raw['rxBytes'];
+      final tx = raw['txBytes'];
+      return (
+        rxBytes: rx is int ? rx : int.tryParse('$rx') ?? 0,
+        txBytes: tx is int ? tx : int.tryParse('$tx') ?? 0,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<String> status() async {

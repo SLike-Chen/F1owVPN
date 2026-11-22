@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../models/tunnel_config.dart';
+import 'config_parsers.dart';
+
 /// Talks to the FlowVPN website client area.
 ///
 /// The Android login endpoint (`login.php`) no longer returns the VPN
@@ -56,6 +59,101 @@ class FlowPortalClient {
       RegExp(r"<img[^>]*alt='social'[^>]*src='([^']+)'", dotAll: true);
   static final RegExp _tagPattern = RegExp(r'<[^>]+>');
 
+  static final RegExp _wgHrefPattern = RegExp(
+    r'''(?:href\s*=\s*['"])?([^'"\s<>]*downloadWireguard\.php\?[^'"\s<>]+)''',
+    caseSensitive: false,
+  );
+
+  /// Extracts the first `downloadWireguard.php?...` link path+query from portal HTML.
+  static String? extractWireGuardDownloadPath(String html) {
+    final match = _wgHrefPattern.firstMatch(html);
+    if (match == null) return null;
+    final raw = match.group(1)?.replaceAll('&amp;', '&').trim() ?? '';
+    if (raw.isEmpty) return null;
+    return raw;
+  }
+
+  /// Parses the account-wide WireGuard credentials embedded in the logged-in
+  /// client area HTML (and optional fetched `.conf` sample).
+  static WireGuardAccountConfig? parseWireGuardFromPortalHtml(
+    String html, {
+    String? sampleConf,
+  }) {
+    String? privateKey;
+    String? rawAddress;
+    String peerPublicKey = WireGuardAccountConfig.defaultPeerPublicKey;
+    String dns = WireGuardAccountConfig.defaultDns;
+    int endpointPort = WireGuardAccountConfig.defaultEndpointPort;
+    int persistentKeepalive = WireGuardAccountConfig.defaultPersistentKeepalive;
+
+    if (sampleConf != null && sampleConf.trim().isNotEmpty) {
+      final parsed = ConfigParsers.parseWireGuard(sampleConf);
+      final cfg = parsed.value;
+      if (cfg != null) {
+        if (cfg.privateKey.trim().isNotEmpty) {
+          privateKey = cfg.privateKey.trim();
+        }
+        if (cfg.addresses.isNotEmpty) {
+          rawAddress = cfg.addresses.first.trim();
+        }
+        if (cfg.dns.isNotEmpty) {
+          dns = cfg.dns.first.trim();
+        }
+        if (cfg.peers.isNotEmpty) {
+          final peer = cfg.peers.first;
+          if (peer.publicKey.trim().isNotEmpty) {
+            peerPublicKey = peer.publicKey.trim();
+          }
+          if (peer.endpointPort > 0) {
+            endpointPort = peer.endpointPort;
+          }
+          if (peer.persistentKeepalive != null &&
+              peer.persistentKeepalive! > 0) {
+            persistentKeepalive = peer.persistentKeepalive!;
+          }
+        }
+      }
+    }
+
+    final href = extractWireGuardDownloadPath(html);
+    if (href != null) {
+      try {
+        final uri = Uri.parse(href);
+        final rawPriv = uri.queryParameters['priv']?.trim();
+        if ((privateKey == null || privateKey.isEmpty) &&
+            rawPriv != null &&
+            rawPriv.isNotEmpty) {
+          // Some PHP URLs leave '+' unencoded in query params, which decodeQueryComponent maps to space.
+          privateKey = rawPriv.contains(' ')
+              ? rawPriv.replaceAll(' ', '+')
+              : rawPriv;
+        }
+        final rawIp = uri.queryParameters['ip']?.trim();
+        if ((rawAddress == null || rawAddress.isEmpty) &&
+            rawIp != null &&
+            rawIp.isNotEmpty) {
+          rawAddress = rawIp;
+        }
+      } catch (_) {}
+    }
+
+    if (privateKey == null ||
+        privateKey.isEmpty ||
+        rawAddress == null ||
+        rawAddress.isEmpty) {
+      return null;
+    }
+
+    return WireGuardAccountConfig(
+      privateKey: privateKey,
+      address: WireGuardAccountConfig.normalizeAddress(rawAddress),
+      peerPublicKey: peerPublicKey,
+      dns: dns.isEmpty ? WireGuardAccountConfig.defaultDns : dns,
+      endpointPort: endpointPort,
+      persistentKeepalive: persistentKeepalive,
+    );
+  }
+
   /// Loads the current captcha challenge.
   Future<PortalCaptchaChallenge> loadChallenge() async {
     final html = await _request(_endpoint, method: 'GET');
@@ -86,7 +184,25 @@ class FlowPortalClient {
     onDebugHtml?.call('login', html);
     final vpnPassword = _passwordPattern.firstMatch(html)?.group(1);
     if (vpnPassword != null && vpnPassword.isNotEmpty) {
-      return PortalLoginSuccess(vpnPassword);
+      String? sampleConf;
+      final wgHref = extractWireGuardDownloadPath(html);
+      if (wgHref != null) {
+        try {
+          final parsed = Uri.parse(wgHref);
+          final wgPath = parsed.path.startsWith('/')
+              ? parsed.path
+              : '/vpn/client/${parsed.path}';
+          final wgUri = Uri.https(_host, wgPath, parsed.queryParameters);
+          sampleConf = await _request(wgUri, method: 'GET');
+        } catch (_) {
+          // Best-effort: fall back to HTML query params + known FlowVPN WireGuard defaults.
+        }
+      }
+      final wgAccount = parseWireGuardFromPortalHtml(
+        html,
+        sampleConf: sampleConf,
+      );
+      return PortalLoginSuccess(vpnPassword, wireGuard: wgAccount);
     }
     final retry = await _parseChallenge(html);
     if (retry != null) {
@@ -340,14 +456,67 @@ class PortalCaptchaChallenge {
   final List<PortalCaptchaOption> options;
 }
 
+class WireGuardAccountConfig {
+  const WireGuardAccountConfig({
+    required this.privateKey,
+    required this.address,
+    this.peerPublicKey = defaultPeerPublicKey,
+    this.dns = defaultDns,
+    this.endpointPort = defaultEndpointPort,
+    this.persistentKeepalive = defaultPersistentKeepalive,
+  });
+
+  static const String defaultPeerPublicKey =
+      'At2LZAQx6+Cj2iNWp9QefLL9U/1WHEWqsnbtFw2HBhU=';
+  static const String defaultDns = '1.1.1.1';
+  static const int defaultEndpointPort = 443;
+  static const int defaultPersistentKeepalive = 5;
+
+  final String privateKey;
+  final String address;
+  final String peerPublicKey;
+  final String dns;
+  final int endpointPort;
+  final int persistentKeepalive;
+
+  static String normalizeAddress(String raw) {
+    final trimmed = raw.trim();
+    final slash = trimmed.indexOf('/');
+    return slash > 0 ? trimmed.substring(0, slash).trim() : trimmed;
+  }
+
+  String get addressCidr {
+    final trimmed = address.trim();
+    return trimmed.contains('/') ? trimmed : '$trimmed/32';
+  }
+
+  WireGuardConfig toNodeConfig(String host) {
+    return WireGuardConfig(
+      privateKey: privateKey,
+      addresses: <String>[addressCidr],
+      dns: dns.trim().isEmpty ? const <String>[] : <String>[dns.trim()],
+      peers: <WireGuardPeer>[
+        WireGuardPeer(
+          publicKey: peerPublicKey,
+          endpointHost: host.trim(),
+          endpointPort: endpointPort,
+          allowedIPs: const <String>['0.0.0.0/0'],
+          persistentKeepalive: persistentKeepalive,
+        ),
+      ],
+    );
+  }
+}
+
 sealed class PortalLoginOutcome {
   const PortalLoginOutcome();
 }
 
 class PortalLoginSuccess extends PortalLoginOutcome {
-  const PortalLoginSuccess(this.vpnPassword);
+  const PortalLoginSuccess(this.vpnPassword, {this.wireGuard});
 
   final String vpnPassword;
+  final WireGuardAccountConfig? wireGuard;
 }
 
 class PortalLoginCaptcha extends PortalLoginOutcome {

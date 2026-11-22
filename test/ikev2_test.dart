@@ -27,6 +27,48 @@ void main() {
     expect((m['dnsServers'] as List).first, '1.1.1.1');
   });
 
+  test('Ikev2ProfileParser parses revocation and certreq flags', () {
+    const ssPhpSample = '''
+{
+  "type": "ikev2-eap",
+  "remote": {
+    "addr": "jp21.flow.host",
+    "id": "flow.host",
+    "revocation": {"crl": false, "ocsp": false, "strict": false}
+  },
+  "local": {"eap_id": "user@example.com"}
+}
+''';
+    final p1 = Ikev2ProfileParser.parse(ssPhpSample);
+    expect(p1.certReq, isTrue);
+    expect(p1.disableCrl, isTrue);
+    expect(p1.disableOcsp, isTrue);
+    expect(p1.strictRevocation, isFalse);
+    final c1 = p1.toCharonSettings(username: 'user@example.com', password: 'pw');
+    expect(c1['connection.certreq'], 'true');
+    expect(c1['global.crl'], 'false');
+    expect(c1['global.ocsp'], 'false');
+    expect(c1['connection.strict_revocation'], 'false');
+
+    const explicitSample = '''
+{
+  "type": "ikev2-eap",
+  "remote": {
+    "addr": "node.example.com",
+    "id": "example.com",
+    "certreq": false,
+    "revocation": {"crl": true, "ocsp": true, "strict": true}
+  },
+  "local": {"eap_id": "user@example.com"}
+}
+''';
+    final p2 = Ikev2ProfileParser.parse(explicitSample);
+    expect(p2.certReq, isFalse);
+    expect(p2.disableCrl, isFalse);
+    expect(p2.disableOcsp, isFalse);
+    expect(p2.strictRevocation, isTrue);
+  });
+
   test('Ikev2Native non-android unsupported', () async {
     final n = Ikev2Native(isAndroid: false);
     expect(await n.isSupported(), isFalse);
@@ -101,8 +143,14 @@ void main() {
       expect(b.snapshot.status, ConnectionStatus.connecting);
       expect(connectArgs?['Server'], 'dc1.hk.flow.host');
       expect(connectArgs?['RemoteId'], 'flow.host');
-      expect(connectArgs?['LocalId'], 'user@example.com');
-      expect(connectArgs?['DisableCertValidation'], true);
+      expect(connectArgs?.containsKey('LocalId'), isFalse);
+      expect(connectArgs?['SuppressCertReqs'], false);
+      expect(connectArgs?['DisableCrl'], true);
+      expect(connectArgs?['DisableOcsp'], true);
+      expect(connectArgs?['StrictRevocation'], false);
+      expect(connectArgs?['IkeProposal'], 'aes256-sha256-modp2048');
+      expect(connectArgs?['EspProposal'], 'aes256-sha256');
+      expect(connectArgs?['Port'], 500);
       await b.dispose();
       messenger.setMockMethodCallHandler(Ikev2Native.channel, null);
     });
