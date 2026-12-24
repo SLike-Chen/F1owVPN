@@ -2,13 +2,20 @@ package com.f1ow.slike.app
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import com.orban.ikev2_vpn.FlutterVpnPlugin
 import io.flutter.embedding.android.FlutterActivity
@@ -24,6 +31,8 @@ import kotlin.math.roundToInt
 class MainActivity : FlutterActivity() {
     companion object {
         private const val AVATAR_CHANNEL = "com.f1ow.slike.app/avatar"
+        private const val APPS_CHANNEL = "com.f1ow.slike.app/apps"
+        private const val TILE_CHANNEL = "com.f1ow.slike.app/tile"
         private const val AVATAR_PICK_REQUEST = 0x4F71
         private const val WG_PREPARE_REQUEST = 0x4F72
         private const val AVATAR_SOURCE_MAX_EDGE = 2048
@@ -33,6 +42,34 @@ class MainActivity : FlutterActivity() {
     private var pendingAvatarResult: MethodChannel.Result? = null
     private val avatarExecutor = Executors.newSingleThreadExecutor()
     private var wireGuardController: WireGuardController? = null
+    private var tileChannel: MethodChannel? = null
+    private var pendingTileToggle = false
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var lastNonVpnNetworkId: Long? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (intent?.action == F1owTileService.ACTION_TOGGLE_VPN) {
+            pendingTileToggle = true
+            intent?.action = null
+        }
+        registerNetworkChangeCallback()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == F1owTileService.ACTION_TOGGLE_VPN) {
+            intent.action = null
+            val channel = tileChannel
+            if (channel != null) {
+                channel.invokeMethod("toggleVpn", null)
+            } else {
+                pendingTileToggle = true
+            }
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -105,6 +142,68 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) {
                         result.error("avatar_delete_failed", e.message, null)
                     }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // Installed launchable apps list for per-app split tunneling.
+        MethodChannel(messenger, APPS_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "listLaunchableApps" -> {
+                    avatarExecutor.execute {
+                        try {
+                            val pm = packageManager
+                            val queryIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                            val resolved = pm.queryIntentActivities(queryIntent, 0)
+                            val seen = HashSet<String>()
+                            val apps = ArrayList<Map<String, Any>>()
+                            for (info in resolved) {
+                                val pkg = info.activityInfo?.packageName ?: continue
+                                if (pkg == packageName || !seen.add(pkg)) continue
+                                val appInfo = info.activityInfo.applicationInfo
+                                val label = try {
+                                    info.loadLabel(pm).toString().trim().ifEmpty { pkg }
+                                } catch (_: Exception) {
+                                    pkg
+                                }
+                                val isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                                apps.add(
+                                    mapOf(
+                                        "packageName" to pkg,
+                                        "label" to label,
+                                        "isSystem" to isSystem
+                                    )
+                                )
+                            }
+                            apps.sortBy { (it["label"] as? String ?: "").lowercase() }
+                            runOnUiThread { result.success(apps) }
+                        } catch (e: Exception) {
+                            runOnUiThread {
+                                result.error("apps_list_failed", e.message ?: e.javaClass.simpleName, null)
+                            }
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // Quick Settings tile & network-change event bridge.
+        val tChannel = MethodChannel(messenger, TILE_CHANNEL)
+        tileChannel = tChannel
+        tChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "syncTileState" -> {
+                    val state = call.argument<String>("state") ?: "idle"
+                    val nodeName = call.argument<String>("nodeName") ?: ""
+                    F1owTileService.updateTile(applicationContext, state, nodeName)
+                    result.success(true)
+                }
+                "consumePendingToggle" -> {
+                    val pending = pendingTileToggle
+                    pendingTileToggle = false
+                    result.success(pending)
                 }
                 else -> result.notImplemented()
             }
@@ -429,7 +528,40 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun registerNetworkChangeCallback() {
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            connectivityManager = cm
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .build()
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    val handle = network.networkHandle
+                    val previous = lastNonVpnNetworkId
+                    lastNonVpnNetworkId = handle
+                    if (previous != null && previous != handle) {
+                        runOnUiThread {
+                            tileChannel?.invokeMethod("networkChanged", null)
+                        }
+                    }
+                }
+            }
+            cm.registerNetworkCallback(request, callback)
+            networkCallback = callback
+        } catch (_: Exception) {}
+    }
+
     override fun onDestroy() {
+        networkCallback?.let { cb ->
+            try {
+                connectivityManager?.unregisterNetworkCallback(cb)
+            } catch (_: Exception) {}
+        }
+        networkCallback = null
+        connectivityManager = null
+        tileChannel = null
         val pending = pendingAvatarResult
         pendingAvatarResult = null
         pending?.success(null)

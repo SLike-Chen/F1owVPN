@@ -13,6 +13,7 @@ import '../../widgets/user_avatar.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
 import 'avatar_crop_page.dart';
 import 'settings_pages.dart';
+import 'split_tunnel_page.dart';
 
 class SettingsView extends ConsumerStatefulWidget {
   const SettingsView({super.key});
@@ -76,6 +77,9 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     );
     final protocol = ref.watch(protocolProvider);
     final probeScope = ref.watch(probeScopeProvider);
+    final bypassCount = ref.watch(
+      bypassPackagesProvider.select((s) => s.length),
+    );
     final avatarPath = ref.watch(avatarPathProvider);
 
     return Center(
@@ -232,6 +236,22 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   ),
                   showChevron: true,
                   onTap: _pickProbeScope,
+                ),
+                AppRow(
+                  title: '分应用代理',
+                  subtitle: bypassCount == 0
+                      ? '所有应用均通过隧道'
+                      : '已绕过 $bypassCount 个应用直连',
+                  icon: AppIconName.nodesNav,
+                  showChevron: true,
+                  onTap: () {
+                    _unfocus();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const SplitTunnelPage(),
+                      ),
+                    );
+                  },
                 ),
                 Column(
                   children: [

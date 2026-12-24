@@ -655,6 +655,106 @@ class ActiveNodeController extends Notifier<VpnNode?> {
 }
 
 // ----------------------------------------------------------------------------
+// Per-app split tunneling (bypass packages)
+// ----------------------------------------------------------------------------
+class InstalledApp {
+  const InstalledApp({
+    required this.packageName,
+    required this.label,
+    required this.isSystem,
+  });
+
+  final String packageName;
+  final String label;
+  final bool isSystem;
+}
+
+const MethodChannel _appsChannel = MethodChannel('com.f1ow.slike.app/apps');
+
+Future<List<InstalledApp>> fetchInstalledApps() async {
+  final raw = await _appsChannel.invokeListMethod<dynamic>('listLaunchableApps');
+  if (raw == null) return const <InstalledApp>[];
+  final apps = <InstalledApp>[];
+  for (final item in raw) {
+    if (item is! Map) continue;
+    final pkg = '${item['packageName'] ?? ''}'.trim();
+    if (pkg.isEmpty) continue;
+    final label = '${item['label'] ?? pkg}'.trim();
+    final isSystem = item['isSystem'] == true;
+    apps.add(
+      InstalledApp(
+        packageName: pkg,
+        label: label.isEmpty ? pkg : label,
+        isSystem: isSystem,
+      ),
+    );
+  }
+  return apps;
+}
+
+final bypassPackagesProvider =
+    NotifierProvider<BypassPackagesController, Set<String>>(
+      BypassPackagesController.new,
+    );
+
+class BypassPackagesController extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    unawaited(_load());
+    return const <String>{};
+  }
+
+  Future<void> _load() async {
+    try {
+      final raw = await ref
+          .read(storageServiceProvider)
+          .readPref(StorageService.kBypassPackages);
+      if (raw == null || raw.trim().isEmpty) return;
+      final loaded = raw
+          .split('\n')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet();
+      state = loaded;
+    } catch (_) {}
+  }
+
+  void toggle(String packageName) {
+    final pkg = packageName.trim();
+    if (pkg.isEmpty) return;
+    final next = <String>{...state};
+    if (!next.remove(pkg)) {
+      next.add(pkg);
+    }
+    state = next;
+    unawaited(_persist(next));
+  }
+
+  void setAll(Set<String> packages) {
+    final next = packages
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    state = next;
+    unawaited(_persist(next));
+  }
+
+  void clear() {
+    state = const <String>{};
+    unawaited(_persist(const <String>{}));
+  }
+
+  Future<void> _persist(Set<String> packages) async {
+    try {
+      final list = packages.toList()..sort();
+      await ref
+          .read(storageServiceProvider)
+          .savePref(StorageService.kBypassPackages, list.join('\n'));
+    } catch (_) {}
+  }
+}
+
+// ----------------------------------------------------------------------------
 // Connection controller (unified backend lifecycle)
 // ----------------------------------------------------------------------------
 final connectionProvider =
@@ -676,19 +776,73 @@ int? latencyPortFor(ProtocolType protocol) => switch (protocol) {
 };
 
 class ConnectionController extends Notifier<ConnectionSnapshot> {
+  static const MethodChannel _tileChannel = MethodChannel(
+    'com.f1ow.slike.app/tile',
+  );
+
   TunnelBackend? _backend;
   StreamSubscription<ConnectionSnapshot>? _sub;
   Timer? _statTimer;
+  Timer? _networkReconnectTimer;
   SpeedMeter? _meter;
 
   @override
   ConnectionSnapshot build() {
     ref.onDispose(() {
+      _networkReconnectTimer?.cancel();
       _statTimer?.cancel();
       _sub?.cancel();
       _backend?.dispose();
     });
     return ConnectionSnapshot.idle;
+  }
+
+  void _syncTile(ConnectionSnapshot snap) {
+    final tileState = switch (snap.status) {
+      ConnectionStatus.connected => 'connected',
+      ConnectionStatus.connecting => 'connecting',
+      _ => 'idle',
+    };
+    final activeNode = ref.read(activeNodeProvider);
+    final nodeName = snap.status == ConnectionStatus.connected
+        ? (activeNode?.name ?? '')
+        : '';
+    unawaited(() async {
+      try {
+        await _tileChannel.invokeMethod<void>('syncTileState', <String, String>{
+          'state': tileState,
+          'nodeName': nodeName,
+        });
+      } catch (_) {}
+    }());
+  }
+
+  void _setState(ConnectionSnapshot next) {
+    final prevStatus = state.status;
+    state = next;
+    if (next.status != prevStatus) {
+      _syncTile(next);
+    }
+  }
+
+  /// Debounced reconnect when Android reports a switch between non-VPN
+  /// networks (e.g. Wi-Fi <-> cellular). strongSwan IKEv2 manages mobility
+  /// natively via its own NetworkManager.
+  void handleNetworkChanged() {
+    if (state.status != ConnectionStatus.connected) return;
+    final proto = ref.read(protocolProvider);
+    if (proto == ProtocolType.ikev2 || proto == ProtocolType.wireguard) return;
+    _networkReconnectTimer?.cancel();
+    _networkReconnectTimer = Timer(const Duration(seconds: 2), () {
+      if (state.status != ConnectionStatus.connected) return;
+      final currentProto = ref.read(protocolProvider);
+      if (currentProto == ProtocolType.ikev2 ||
+          currentProto == ProtocolType.wireguard) {
+        return;
+      }
+      _sink(LogLevel.info, currentProto.label, '检测到网络切换，正在重连隧道…');
+      unawaited(connect());
+    });
   }
 
   LogSink get _sink =>
@@ -720,9 +874,11 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     final host = node?.host ?? fallbackHost;
     if (host == null || host.isEmpty) {
       _sink(LogLevel.warning, 'App', '未选择节点，无法连接');
-      state = state.copyWith(status: ConnectionStatus.error, message: '未选择节点');
+      _setState(state.copyWith(status: ConnectionStatus.error, message: '未选择节点'));
       return;
     }
+    _networkReconnectTimer?.cancel();
+    _networkReconnectTimer = null;
     await _sub?.cancel();
     _sub = null;
     await _releaseBackend();
@@ -797,6 +953,10 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
         api.close();
       }
     }
+    final bypass = ref.read(bypassPackagesProvider).toList()..sort();
+    if (bypass.isNotEmpty) {
+      _sink(LogLevel.info, proto.label, '已绕过 ${bypass.length} 个应用直连');
+    }
     final backend = createBackend(
       proto,
       _sink,
@@ -811,15 +971,16 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
       tlsSni: tlsSni,
       sshPort: sshPort,
       sshTargetPort: sshTargetPort,
+      bypassPackages: bypass,
     );
     _backend = backend;
     ref.read(activeNodeProvider.notifier).set(node);
-    _sub = backend.changes.listen((s) => state = s);
+    _sub = backend.changes.listen((s) => _setState(s));
     final targetName = node?.name ?? host;
     _sink(LogLevel.info, proto.label, '目标节点 $targetName ($host)');
     await backend.connect();
     // ensure the final state is reflected deterministically (stream delivery is async)
-    state = backend.snapshot;
+    _setState(backend.snapshot);
     if (!state.connected && !state.busy) {
       ref.read(activeNodeProvider.notifier).clear();
     }
@@ -860,6 +1021,8 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
   }
 
   Future<void> disconnect() async {
+    _networkReconnectTimer?.cancel();
+    _networkReconnectTimer = null;
     try {
       await _backend?.disconnect().timeout(const Duration(seconds: 6));
     } catch (_) {}
@@ -875,13 +1038,15 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
           totalDownloadBytes: state.totalDownloadBytes,
         );
     ref.read(activeNodeProvider.notifier).clear();
-    state = _backend?.snapshot ?? ConnectionSnapshot.idle;
+    _setState(_backend?.snapshot ?? ConnectionSnapshot.idle);
     if (state.status == ConnectionStatus.error) {
       // A failed engine keeps its error snapshot; leaving it on screen makes
       // the next tap look like a no-op, so fall back to a neutral state.
-      state = state.copyWith(
-        status: ConnectionStatus.disconnected,
-        message: '',
+      _setState(
+        state.copyWith(
+          status: ConnectionStatus.disconnected,
+          message: '',
+        ),
       );
     }
   }
@@ -902,6 +1067,8 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
   /// Called when the user picks another protocol. Keeps the node selection and
   /// logs, but drops the previous tunnel and any stale error card.
   Future<void> handleProtocolChanged(ProtocolType next) async {
+    _networkReconnectTimer?.cancel();
+    _networkReconnectTimer = null;
     _statTimer?.cancel();
     _statTimer = null;
     _meter = null;
@@ -909,7 +1076,7 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     _sub = null;
     await _releaseBackend();
     ref.read(activeNodeProvider.notifier).clear();
-    state = ConnectionSnapshot.idle.copyWith(protocol: next.label);
+    _setState(ConnectionSnapshot.idle.copyWith(protocol: next.label));
   }
 
   Future<int?> measureSelected() async {

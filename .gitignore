@@ -60,3 +60,8 @@ _captcha/
 _login_state/
 *.ovpn
 e2e/
+
+# Android release signing credentials (never commit)
+android/key.properties
+*.jks
+*.keystore

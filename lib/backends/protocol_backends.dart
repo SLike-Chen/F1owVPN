@@ -856,6 +856,7 @@ class TlsHttpsBackend extends BaseBackend implements TunnelStats {
     this.username,
     this.password,
     this.sniHost,
+    this.bypassPackages = const <String>[],
     this.innerFactory,
   }) : super(ProtocolType.tlsHttps, log);
 
@@ -865,6 +866,7 @@ class TlsHttpsBackend extends BaseBackend implements TunnelStats {
   final String? username;
   final String? password;
   final String? sniHost;
+  final List<String> bypassPackages;
   final InnerVpnFactory? innerFactory;
   TlsTunnelProxy? _tunnel;
   TunnelBackend? _vpn;
@@ -952,7 +954,7 @@ class TlsHttpsBackend extends BaseBackend implements TunnelStats {
             connectPort: proxy.localPort,
             username: username,
             password: password,
-            bypassPackages: const <String>[OpenVPNBackend.appPackageId],
+            bypassPackages: mergeBypassPackages(bypassPackages),
           );
       _vpn = vpn;
       _vpnSub = vpn.changes.listen((s) => emit(s.copyWith(protocol: label)));
@@ -1006,6 +1008,7 @@ class TlsSmtpBackend extends BaseBackend implements TunnelStats {
     this.username,
     this.password,
     this.sniHost,
+    this.bypassPackages = const <String>[],
     this.innerFactory,
   }) : super(ProtocolType.tlsSmtp, log);
 
@@ -1015,6 +1018,7 @@ class TlsSmtpBackend extends BaseBackend implements TunnelStats {
   final String? username;
   final String? password;
   final String? sniHost;
+  final List<String> bypassPackages;
   final InnerVpnFactory? innerFactory;
   TlsTunnelProxy? _tunnel;
   TunnelBackend? _vpn;
@@ -1096,7 +1100,7 @@ class TlsSmtpBackend extends BaseBackend implements TunnelStats {
             connectPort: proxy.localPort,
             username: username,
             password: password,
-            bypassPackages: const <String>[OpenVPNBackend.appPackageId],
+            bypassPackages: mergeBypassPackages(bypassPackages),
           );
       _vpn = vpn;
       _vpnSub = vpn.changes.listen(
@@ -1152,6 +1156,7 @@ class SshSocksTunBackend extends BaseBackend {
     this.password,
     this.vpnPassword,
     this.targetPort = 1194,
+    this.bypassPackages = const <String>[],
     this.innerFactory,
   }) : super(ProtocolType.ssh, log);
 
@@ -1161,6 +1166,7 @@ class SshSocksTunBackend extends BaseBackend {
   final String? password;
   final String? vpnPassword;
   final int targetPort;
+  final List<String> bypassPackages;
   final InnerVpnFactory? innerFactory;
   SshTunnelProxy? _tunnel;
   TunnelBackend? _vpn;
@@ -1228,7 +1234,7 @@ class SshSocksTunBackend extends BaseBackend {
             connectPort: lp,
             username: username,
             password: vpnPassword,
-            bypassPackages: const <String>[OpenVPNBackend.appPackageId],
+            bypassPackages: mergeBypassPackages(bypassPackages),
           );
       _vpn = vpn;
       _vpnSub = vpn.changes.listen(
@@ -1271,6 +1277,19 @@ class SshSocksTunBackend extends BaseBackend {
   }
 }
 
+/// Always keeps [OpenVPNBackend.appPackageId] first in the bypass list so
+/// outer TLS/SSH sockets never loop back into the VPN tunnel.
+List<String> mergeBypassPackages(Iterable<String> extra) {
+  final out = <String>[OpenVPNBackend.appPackageId];
+  final seen = <String>{OpenVPNBackend.appPackageId};
+  for (final raw in extra) {
+    final pkg = raw.trim();
+    if (pkg.isEmpty || !seen.add(pkg)) continue;
+    out.add(pkg);
+  }
+  return out;
+}
+
 TunnelBackend createBackend(
   ProtocolType type,
   LogSink log, {
@@ -1285,6 +1304,7 @@ TunnelBackend createBackend(
   String? tlsSni,
   int? sshPort,
   int? sshTargetPort,
+  List<String> bypassPackages = const <String>[],
 }) {
   final effectiveTlsHost = (tlsHost != null && tlsHost.trim().isNotEmpty)
       ? tlsHost.trim()
@@ -1301,7 +1321,7 @@ TunnelBackend createBackend(
         password: (vpnPassword != null && vpnPassword.isNotEmpty)
             ? vpnPassword
             : (openVpn?.raw != null ? password : null),
-        bypassPackages: const <String>[OpenVPNBackend.appPackageId],
+        bypassPackages: mergeBypassPackages(bypassPackages),
       );
     case ProtocolType.ikev2:
       return Ikev2Backend(
@@ -1319,6 +1339,7 @@ TunnelBackend createBackend(
         username: username,
         password: vpnPassword,
         sniHost: tlsSni,
+        bypassPackages: bypassPackages,
       );
     case ProtocolType.tlsSmtp:
       return TlsSmtpBackend(
@@ -1327,6 +1348,7 @@ TunnelBackend createBackend(
         username: username,
         password: vpnPassword,
         sniHost: tlsSni,
+        bypassPackages: bypassPackages,
       );
     case ProtocolType.ssh:
       return SshSocksTunBackend(
@@ -1337,6 +1359,7 @@ TunnelBackend createBackend(
         password: password,
         vpnPassword: vpnPassword,
         targetPort: sshTargetPort ?? 1194,
+        bypassPackages: bypassPackages,
       );
   }
 }

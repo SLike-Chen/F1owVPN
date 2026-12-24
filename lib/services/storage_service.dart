@@ -32,6 +32,7 @@ class StorageService {
   static const kProbeScope = 'pref.probeScope';
   static const kAvatarPath = 'pref.avatarPath';
   static const kDefaultProtocol = 'pref.defaultProtocol';
+  static const kBypassPackages = 'pref.bypassPackages';
 
   Future<void> saveCredentials(String username, String password) async {
     await _storage.write(key: _kUser, value: username);

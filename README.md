@@ -2,7 +2,7 @@
 
 > **Independent Android client for FlowVPN** — modern Flutter UI inspired by FlClash, with independent protocol backends and honest connection state reporting.
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/SLike-Chen/F1owVPN/releases)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/SLike-Chen/F1owVPN/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%20(minSdk%2026)-green.svg)](#build--development)
 [![Flutter](https://img.shields.io/badge/Flutter-3.38%2B-02569B.svg)](#build--development)
 [![License](https://img.shields.io/badge/license-MIT%20(own%20code)-yellow.svg)](LICENSE)
@@ -17,7 +17,7 @@
 
 **F1ow** (`com.f1ow.slike.app`) is an independent, open-source Android client for FlowVPN accounts. Its visual design takes inspiration from FlClash v0.9.3, while its entire networking and protocol layer is implemented independently — **no FlClash fork, no Mihomo / Clash Meta core**.
 
-The current release is **v1.0.0 (`1.0.0+10`)**, targeting Android `minSdk 26` / `targetSdk 36`.
+The current release is **v1.1.0 (`1.1.0+11`)**, targeting Android `minSdk 26` / `targetSdk 36`.
 
 ### Features
 
@@ -26,9 +26,11 @@ The current release is **v1.0.0 (`1.0.0+10`)**, targeting Android `minSdk 26` / 
 - **Native Account Unlock Flow** — Because FlowVPN's Android `login.php` endpoint currently returns an empty `200` body, F1ow includes a native Flutter captcha flow (no WebView) to fetch the account's VPN password once from the client area and persist it in secure storage. Includes DNS-poisoning fallback (`149.56.149.223` + SNI `www.flowvpn.com`) when needed.
 - **Node Management** — Parses `getServers.php` (95+ nodes / 69+ regions in testing), supports search, favorites, drag-to-reorder, latency probing with configurable scope, sorting, and automatic focus/keyboard dismissal across tabs and bottom sheets.
 - **Modern UI & Personalization** — 6 themes, dynamic colors, spring press feedback, morphing connect button, live speed chart, redacted log viewer, scrollable settings sheets, persistent default protocol selection, and a **native 1:1 avatar cropper** (drag, 1×–5× pinch-zoom, 90° rotation, immediately usable on open).
+- **Per-App Split Tunneling** — Select installed apps to bypass the VPN tunnel directly (with search, selected-only filter, and system-app toggle); `com.f1ow.slike.app` is always bypassed to prevent routing loops.
+- **Quick Settings Tile & Network Auto-Reconnect** — Native Android `TileService` for toggling F1ow from the notification shade (syncing live state and node name), plus debounced automatic reconnect when switching between Wi-Fi and cellular networks.
 - **Privacy & Security** — Credentials and VPN passwords are stored via `flutter_secure_storage`; usernames and passwords are redacted before entering the log view.
 
-### Protocol Matrix (v1.0.0)
+### Protocol Matrix (v1.1.0)
 
 | Protocol | Transport | Status | Notes |
 |---|---|---|---|
@@ -51,7 +53,11 @@ flutter run                                                # requires an Android
 flutter build apk --release --target-platform android-arm64
 ```
 
+Optional Gradle release signing: create `android/key.properties` (git-ignored) with `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`, or pass `F1OW_KEYSTORE_PATH`, `F1OW_KEYSTORE_PASSWORD`, `F1OW_KEY_ALIAS`, and `F1OW_KEY_PASSWORD` via environment variables. When omitted, builds fall back to debug signing so local and CI builds work out of the box.
+
 Optional Gradle override for local test installs over a higher version code: set `F1OW_VERSION_CODE` in the environment.
+
+GitHub Actions CI (`.github/workflows/ci.yml`) runs `flutter analyze` and `flutter test --concurrency=1` on pushes and pull requests to `main`.
 
 ### Verification Status
 
@@ -85,7 +91,7 @@ Bundled third-party components (`openvpn_flutter` / `ics-openvpn`, `strongSwan 6
 
 **F1ow**（包名 `com.f1ow.slike.app`）是 FlowVPN 的独立开源 Android 客户端重构项目。界面视觉参考 FlClash v0.9.3，**协议内核与传输层完全独立实现**，不 Fork FlClash，也不引入 Mihomo / Clash Meta。
 
-当前正式版本：**v1.0.0（`1.0.0+10`）**，支持 Android `minSdk 26` / `targetSdk 36`，可与官方客户端及旧版包独立共存、互不覆盖。
+当前正式版本：**v1.1.0（`1.1.0+11`）**，支持 Android `minSdk 26` / `targetSdk 36`，可与官方客户端及旧版包独立共存、互不覆盖。
 
 ### 核心功能
 
@@ -94,9 +100,11 @@ Bundled third-party components (`openvpn_flutter` / `ics-openvpn`, `strongSwan 6
 - **原生客户区解锁流程**：FlowVPN Android 端 `login.php` 当前返回 `200 + 空响应`，App 内置原生 Flutter 验证码界面（非 WebView），首次选图验证后自动获取连接密码并写入安全存储，后续启动免重复验证；支持 DNS 污染回退（`149.56.149.223` + SNI `www.flowvpn.com`）。
 - **节点管理**：解析 `getServers.php`（实测 95+ 节点 / 69+ 地区），支持搜索、收藏、长按拖拽排序、延迟测速与范围设置、自动失焦收起输入法（修复切页/弹窗误弹键盘问题）。
 - **现代化界面与个性化**：6 套主题、动态取色、弹簧按压动效、实时速率曲线、日志自动脱敏、可滑动底部设置弹窗、默认协议持久化，以及**原生 1:1 头像裁剪**（支持拖拽、双指 1×–5× 缩放、90° 旋转，进入页面即可直接点击完成）。
+- **分应用代理（应用绕过）**：支持按应用名称/包名搜索、筛选已选/系统应用，勾选应用直连不走 VPN（`com.f1ow.slike.app` 始终强制绕过以防环路）。
+- **下拉通知栏快捷开关 & 切网自动重连**：内置 Android `TileService` 实时同步连接状态与节点名，支持一键唤起切换；Wi-Fi 与蜂窝网络切换时自动防抖重连。
 - **隐私与安全**：账号及连接密码保存在 `flutter_secure_storage`；日志输出前自动对敏感信息脱敏。
 
-### 协议支持矩阵（v1.0.0）
+### 协议支持矩阵（v1.1.0）
 
 | 协议 | 传输方式 | 状态 | 说明 |
 |---|---|---|---|

@@ -13,7 +13,7 @@ import '../widgets/fade_indexed_stack.dart';
 
 /// Three destinations: dashboard, nodes and settings. Configuration import and
 /// the live log now live inside settings as pushed pages.
-class RootScaffold extends ConsumerWidget {
+class RootScaffold extends ConsumerStatefulWidget {
   const RootScaffold({super.key});
 
   static const _items = <_NavItemData>[
@@ -23,7 +23,51 @@ class RootScaffold extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RootScaffold> createState() => _RootScaffoldState();
+}
+
+class _RootScaffoldState extends ConsumerState<RootScaffold> {
+  static const MethodChannel _tileChannel = MethodChannel(
+    'com.f1ow.slike.app/tile',
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _tileChannel.setMethodCallHandler(_handleTileCall);
+    _consumePendingTileToggle();
+  }
+
+  @override
+  void dispose() {
+    _tileChannel.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  Future<dynamic> _handleTileCall(MethodCall call) async {
+    if (!mounted) return null;
+    switch (call.method) {
+      case 'toggleVpn':
+        await ref.read(connectionProvider.notifier).toggle();
+      case 'networkChanged':
+        ref.read(connectionProvider.notifier).handleNetworkChanged();
+    }
+    return null;
+  }
+
+  Future<void> _consumePendingTileToggle() async {
+    try {
+      final pending = await _tileChannel.invokeMethod<bool>(
+        'consumePendingToggle',
+      );
+      if (pending == true && mounted) {
+        await ref.read(connectionProvider.notifier).toggle();
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen<int>(
       tabIndexProvider,
       (_, _) => FocusManager.instance.primaryFocus?.unfocus(),
