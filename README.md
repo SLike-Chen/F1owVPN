@@ -39,12 +39,6 @@ The current release is **v1.0.0 (`1.0.0+10`)**, targeting Android `minSdk 26` / 
 | **IPSec (IKEv2)** | Vendored `strongSwan 6.0.3` (`android/ikev2`) | ✅ Integrated | Handshake speed/reliability varies by node |
 | **WireGuard** | Native `WireGuardController` bridge | ⏸ Disabled in UI | Official FlowVPN nodes are severely rate-limited; hidden from pickers in v1.0.0 |
 
-### Screenshots
-
-| Dashboard | Connected (Japan) | Nodes |
-|---|---|---|
-| ![Dashboard](docs/dashboard_v3.png) | ![Connected](docs/connected-japan.png) | ![Nodes](docs/nodes_v3.png) |
-
 ### Build & Development
 
 Prerequisites: Flutter stable `3.38+` (developed on `3.50.0` / Dart `3.14.0`), Android SDK (`minSdk 26`, `targetSdk 36`).
