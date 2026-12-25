@@ -120,12 +120,27 @@ class _NodesViewState extends ConsumerState<NodesView> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    '${filtered.length}',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: scheme.onSurfaceVariant,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: appSurfaceColor(context),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                        color: appCardBorder(context),
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      '${filtered.length}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   const Spacer(),
@@ -134,13 +149,13 @@ class _NodesViewState extends ConsumerState<NodesView> {
                     onPressed: _probing ? null : _probeAll,
                     icon: _probing
                         ? const SignalReturnLoader(width: 20, height: 10)
-                        : const AppIcon(AppIconName.speed, size: 21),
+                        : const AppIcon(AppIconName.speed, size: 19),
                   ),
                   const SizedBox(width: 8),
                   _RoundIconButton(
                     tooltip: '刷新节点',
                     onPressed: _refresh,
-                    icon: const AppIcon(AppIconName.refresh, size: 20),
+                    icon: const AppIcon(AppIconName.refresh, size: 19),
                   ),
                 ],
               ),
@@ -186,9 +201,13 @@ class _NodesViewState extends ConsumerState<NodesView> {
                 onTapOutside: (_) => _unfocusSearch(),
                 decoration: InputDecoration(
                   hintText: '搜索节点',
-                  prefixIcon: const Padding(
-                    padding: EdgeInsets.only(left: 4),
-                    child: AppIcon(AppIconName.search, size: 20, muted: true),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 42,
+                    minHeight: 42,
+                  ),
+                  prefixIcon: const Center(
+                    widthFactor: 1.0,
+                    child: AppIcon(AppIconName.search, size: 18, muted: true),
                   ),
                   isDense: true,
                   suffixIcon: _query.isEmpty
@@ -270,12 +289,12 @@ class _NodesViewState extends ConsumerState<NodesView> {
                         slivers: [
                           if (pinned.isNotEmpty) ...[
                             SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(34, 2, 34, 8),
+                              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                               sliver: SliverToBoxAdapter(
                                 child: Text(
-                                  '收藏',
+                                  '收藏 · ${pinned.length}',
                                   style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 0.1,
                                     color: scheme.onSurfaceVariant,
@@ -301,16 +320,16 @@ class _NodesViewState extends ConsumerState<NodesView> {
                             if (pinned.isNotEmpty)
                               SliverPadding(
                                 padding: const EdgeInsets.fromLTRB(
-                                  34,
+                                  20,
                                   2,
-                                  34,
+                                  20,
                                   8,
                                 ),
                                 sliver: SliverToBoxAdapter(
                                   child: Text(
-                                    '其他节点',
+                                    '其他节点 · ${others.length}',
                                     style: TextStyle(
-                                      fontSize: 12.5,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       letterSpacing: 0.1,
                                       color: scheme.onSurfaceVariant,
@@ -632,7 +651,7 @@ class _NodeRow extends StatelessWidget {
                         ? appSurfaceColor(context)
                         : Colors.transparent,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                      padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
                       child: Row(
                         children: [
                           GestureDetector(
@@ -684,21 +703,30 @@ class _NodeRow extends StatelessWidget {
                             ),
                           ),
                           _StarButton(active: favorite, onTap: onToggleFavorite),
-                          Opacity(
-                            opacity: selected ? 1 : 0,
-                            child: Container(
-                              width: 20,
-                              height: 20,
-                              decoration: BoxDecoration(
-                                color: scheme.primary,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.check_rounded,
-                                size: 13,
-                                color: scheme.onPrimary,
+                          const SizedBox(width: 2),
+                          AnimatedContainer(
+                            duration: AppMotion.fast,
+                            width: 18,
+                            height: 18,
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? scheme.primary
+                                  : Colors.transparent,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: selected
+                                    ? scheme.primary
+                                    : appStrongBorder(context),
+                                width: 1.2,
                               ),
                             ),
+                            child: selected
+                                ? Icon(
+                                    Icons.check_rounded,
+                                    size: 12,
+                                    color: scheme.onPrimary,
+                                  )
+                                : null,
                           ),
                         ],
                       ),
@@ -709,7 +737,7 @@ class _NodeRow extends StatelessWidget {
                   Divider(
                     height: 0.6,
                     thickness: 0.6,
-                    indent: 16,
+                    indent: 60,
                     endIndent: 16,
                     color: appSeparatorColor(context),
                   ),
@@ -833,7 +861,7 @@ class _StarButton extends StatelessWidget {
             child: AppIcon(
               active ? AppIconName.starFilled : AppIconName.star,
               key: ValueKey(active),
-              size: 20,
+              size: 17.5,
               muted: true,
               color: active ? AppColors.favorite : scheme.outline,
             ),

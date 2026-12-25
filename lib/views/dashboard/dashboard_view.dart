@@ -287,17 +287,34 @@ class _ProtocolCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
+          const SizedBox(height: 12),
+          Row(
             children: [
-              for (final protocol in _available)
-                _ProtocolPill(
-                  protocol: protocol,
-                  selected: protocol == selected,
-                  onTap: () => onSelected(protocol),
+              for (var i = 0; i < 3; i++) ...[
+                if (i > 0) const SizedBox(width: 7),
+                Expanded(
+                  child: _ProtocolPill(
+                    protocol: _available[i],
+                    selected: _available[i] == selected,
+                    onTap: () => onSelected(_available[i]),
+                  ),
                 ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              for (var i = 3; i < _available.length; i++) ...[
+                if (i > 3) const SizedBox(width: 7),
+                Expanded(
+                  child: _ProtocolPill(
+                    protocol: _available[i],
+                    selected: _available[i] == selected,
+                    onTap: () => onSelected(_available[i]),
+                  ),
+                ),
+              ],
             ],
           ),
         ],
@@ -325,23 +342,28 @@ class _ProtocolPill extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       radius: 11,
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.max,
         children: [
           AppIcon(
             protocol.icon,
-            size: 16,
+            size: 15,
             muted: !selected,
             color: selected ? scheme.onSurface : foreground,
           ),
           const SizedBox(width: 5),
-          Text(
-            protocol.label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: foreground,
+          Flexible(
+            child: Text(
+              protocol.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: foreground,
+              ),
             ),
           ),
         ],
@@ -472,7 +494,7 @@ class StatusHero extends ConsumerWidget {
                 if (!failed && endpoint != null && endpoint.ip.isNotEmpty)
                   InlineCopyButton(
                     textToCopy: endpoint.ip,
-                    label: 'IP',
+                    label: '复制 IP',
                     copiedLabel: '已复制',
                     compact: true,
                   ),
@@ -581,24 +603,54 @@ class StatusHero extends ConsumerWidget {
           ColoredBox(
             color: appSurfaceColor(context),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Metric(
-                    label: '运行时长',
-                    value: connected
-                        ? _formatDuration(snapshot.duration)
-                        : (snapshot.busy ? '连接中…' : '—'),
-                  ),
-                  const SizedBox(width: 24),
-                  Expanded(
-                    child: _Metric(
-                      label: '组织',
-                      value: endpoint?.shortOrg ?? '—',
+              padding: const EdgeInsets.fromLTRB(16, 11, 16, 13),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: 86,
+                      child: _Metric(
+                        label: '运行时长',
+                        value: connected
+                            ? _formatDuration(snapshot.duration)
+                            : (snapshot.busy ? '连接中…' : '—'),
+                      ),
                     ),
-                  ),
-                ],
+                    VerticalDivider(
+                      width: 24,
+                      thickness: 1,
+                      indent: 2,
+                      endIndent: 2,
+                      color: appCardBorder(context),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: (endpoint?.shortOrg ?? '').isEmpty
+                            ? null
+                            : () {
+                                final detail = [
+                                  if (endpoint!.asn.isNotEmpty) endpoint.asn,
+                                  endpoint.shortOrg,
+                                ].join(' · ');
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text('出口组织：$detail'),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                              },
+                        child: _Metric(
+                          label: '组织',
+                          value: endpoint?.shortOrg ?? '—',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -764,7 +816,7 @@ class _QualityChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.pill),
         border: Border.all(
           color: resolved == LinkQuality.good
-              ? appStrongBorder(context)
+              ? appCardBorder(context)
               : color.withValues(alpha: 0.25),
           width: 1,
         ),
@@ -800,25 +852,21 @@ class _Metric extends StatelessWidget {
           style: TextStyle(
             fontSize: 10.5,
             fontWeight: FontWeight.w500,
-            color: scheme.onSurfaceVariant,
+            color: scheme.outline,
           ),
         ),
-        const SizedBox(height: 2),
-        AnimatedSwitcher(
-          duration: AppMotion.normal,
-          child: Text(
-            value,
-            key: ValueKey(value),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-              height: 1.2,
-              color: scheme.onSurface,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.1,
+            height: 1.2,
+            color: scheme.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
@@ -1011,6 +1059,7 @@ class _NodeCardState extends ConsumerState<_NodeCard> {
     final n = widget.node;
     final probing = n != null && _probingHost == n.host;
     return AppCard(
+      onTap: () => ref.read(tabIndexProvider.notifier).set(1),
       padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1026,6 +1075,18 @@ class _NodeCardState extends ConsumerState<_NodeCard> {
                   fontWeight: FontWeight.w700,
                   color: scheme.onSurface,
                 ),
+              ),
+              const Spacer(),
+              Text(
+                '切换',
+                style: TextStyle(fontSize: 11, color: scheme.outline),
+              ),
+              const SizedBox(width: 2),
+              AppIcon(
+                AppIconName.chevronRight,
+                size: 14,
+                color: scheme.outline,
+                muted: true,
               ),
             ],
           ),
@@ -1050,7 +1111,7 @@ class _NodeCardState extends ConsumerState<_NodeCard> {
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      n == null ? '请从节点页选择' : widget.protocol.label,
+                      n == null ? '点击前往节点列表选择' : n.host,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1148,8 +1209,8 @@ class _ActivityRow extends StatelessWidget {
     final color = record.failed
         ? AppColors.danger
         : record.active
-        ? AppColors.info
-        : AppColors.connected;
+        ? AppColors.connected
+        : scheme.outline;
     final status = record.failed
         ? '连接失败'
         : '${record.active ? '已连接' : '连接'} '

@@ -26,7 +26,8 @@ class RootScaffold extends ConsumerStatefulWidget {
   ConsumerState<RootScaffold> createState() => _RootScaffoldState();
 }
 
-class _RootScaffoldState extends ConsumerState<RootScaffold> {
+class _RootScaffoldState extends ConsumerState<RootScaffold>
+    with WidgetsBindingObserver {
   static const MethodChannel _tileChannel = MethodChannel(
     'com.f1ow.slike.app/tile',
   );
@@ -34,14 +35,36 @@ class _RootScaffoldState extends ConsumerState<RootScaffold> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tileChannel.setMethodCallHandler(_handleTileCall);
     _consumePendingTileToggle();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _requestNotificationPermissionOnce();
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tileChannel.setMethodCallHandler(null);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    ref.read(appInForegroundProvider.notifier).set(foreground);
+    ref.read(connectionProvider.notifier).setForeground(foreground);
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    }
+  }
+
+  Future<void> _requestNotificationPermissionOnce() async {
+    try {
+      await _tileChannel.invokeMethod<bool>('requestNotificationPermission');
+    } catch (_) {}
   }
 
   Future<dynamic> _handleTileCall(MethodCall call) async {
@@ -133,16 +156,16 @@ class _BottomBar extends StatelessWidget {
                   AnimatedPositioned(
                     duration: AppMotion.normal,
                     curve: AppMotion.enter,
-                    left: itemWidth * index + itemWidth * 0.14,
-                    width: itemWidth * 0.72,
-                    top: 7,
-                    height: 48,
+                    left: itemWidth * index + 8,
+                    width: itemWidth - 16,
+                    top: 6,
+                    height: 50,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: scheme.onSurface.withValues(
                           alpha: dark ? 0.11 : 0.08,
                         ),
-                        borderRadius: BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: appCardBorder(context),
                           width: 1,

@@ -359,8 +359,8 @@ class _SparklinePainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            color.withValues(alpha: 0.30),
-            color.withValues(alpha: 0.02),
+            color.withValues(alpha: 0.20),
+            color.withValues(alpha: 0.01),
           ],
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
     );
@@ -369,10 +369,10 @@ class _SparklinePainter extends CustomPainter {
       line,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
+        ..strokeWidth = 1.4
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = color.withValues(alpha: 0.9),
+        ..color = color.withValues(alpha: 0.88),
     );
 
     final last = points.last;

@@ -152,7 +152,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     tooltip: '刷新节点',
                     onPressed: () =>
                         ref.read(sessionProvider.notifier).refreshNodes(),
-                    icon: const AppIcon(AppIconName.refresh, size: 20),
+                    icon: const AppIcon(AppIconName.refresh, size: 19),
                   ),
                 ],
               ),
@@ -169,7 +169,23 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   iconColor: hasVpnPassword
                       ? AppColors.connected
                       : scheme.onSurfaceVariant,
-                  trailing: TextButton(
+                  trailing: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      minimumSize: const Size(0, 30),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      side: BorderSide(color: appStrongBorder(context)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     onPressed: () {
                       _unfocus();
                       showVpnUnlockSheet(
@@ -216,7 +232,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                 AppRow(
                   title: '协议说明与推荐',
                   subtitle: '了解各协议特点与适用场景',
-                  icon: AppIconName.protocol,
+                  icon: AppIconName.protocolGuide,
                   showChevron: true,
                   onTap: () {
                     _unfocus();
@@ -244,7 +260,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   subtitle: bypassCount == 0
                       ? '所有应用均通过隧道'
                       : '已绕过 $bypassCount 个应用直连',
-                  icon: AppIconName.nodesNav,
+                  icon: AppIconName.splitTunnel,
                   showChevron: true,
                   onTap: () {
                     _unfocus();
@@ -317,9 +333,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                                         decoration: const InputDecoration(
                                           labelText: 'TLS 隧道主机',
                                           hintText: '留空则使用所选节点',
-                                          prefixIcon: AppIcon(
-                                            AppIconName.node,
-                                            size: 20,
+                                          prefixIconConstraints: BoxConstraints(
+                                            minWidth: 42,
+                                            minHeight: 42,
+                                          ),
+                                          prefixIcon: Center(
+                                            widthFactor: 1.0,
+                                            child: AppIcon(
+                                              AppIconName.node,
+                                              size: 18,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -331,9 +354,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                                         decoration: const InputDecoration(
                                           labelText: 'TLS SNI',
                                           hintText: 'www.domain.com',
-                                          prefixIcon: AppIcon(
-                                            AppIconName.protocol,
-                                            size: 20,
+                                          prefixIconConstraints: BoxConstraints(
+                                            minWidth: 42,
+                                            minHeight: 42,
+                                          ),
+                                          prefixIcon: Center(
+                                            widthFactor: 1.0,
+                                            child: AppIcon(
+                                              AppIconName.protocol,
+                                              size: 18,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -396,14 +426,20 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '主题',
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -0.2,
-                          color: scheme.onSurface,
-                        ),
+                      Row(
+                        children: [
+                          const AppIcon(AppIconName.theme, size: 19),
+                          const SizedBox(width: 10),
+                          Text(
+                            '主题',
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: -0.2,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 10),
                       _ThemeSegmented(
@@ -452,13 +488,15 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               children: [
                 AppRow(
                   title: 'F1ow',
-                  subtitle: 'v${AppInfo.version} · Android 客户端',
+                  subtitle: 'FlowVPN 独立开源客户端',
                   icon: AppIconName.about,
                   trailing: Text(
-                    AppInfo.version,
+                    'v${AppInfo.version}',
                     style: TextStyle(
                       fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
                       color: scheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),

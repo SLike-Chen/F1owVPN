@@ -25,8 +25,8 @@ class InkSwitch extends StatefulWidget {
     super.key,
     required this.value,
     required this.onChanged,
-    this.width = 48,
-    this.height = 28,
+    this.width = 44,
+    this.height = 24,
   });
 
   final bool value;
@@ -100,9 +100,9 @@ class _InkSwitchState extends State<InkSwitch>
                 final t = _ctrl.value;
                 final slideT = AppMotion.spring.transform(t).clamp(-0.08, 1.08);
                 final inkT = AppMotion.enter.transform(t);
-                final thumbSize = widget.height - 8;
-                final travel = widget.width - thumbSize - 8;
-                final thumbLeft = 4 + travel * slideT;
+                final thumbSize = widget.height - 6;
+                final travel = widget.width - thumbSize - 6;
+                final thumbLeft = 3 + travel * slideT;
 
                 return DecoratedBox(
                   decoration: BoxDecoration(
@@ -116,13 +116,13 @@ class _InkSwitchState extends State<InkSwitch>
                         offTrack: offTrack,
                         onTrack: onTrack,
                         inkProgress: inkT,
-                        originX: 4 + thumbSize / 2,
+                        originX: 3 + thumbSize / 2,
                       ),
                       child: Stack(
                         children: [
                           Positioned(
                             left: thumbLeft,
-                            top: 4,
+                            top: 3,
                             width: thumbSize,
                             height: thumbSize,
                             child: DecoratedBox(
@@ -372,19 +372,22 @@ class _LevelBarsState extends State<LevelBars>
     );
   }
 
+  static const List<double> _idleProfile = [0.24, 0.38, 0.28, 0.44, 0.26];
+
   Widget _buildBar(int i, double phase, double level, Color barColor) {
+    final idleFraction = _idleProfile[i % _idleProfile.length];
     final h = widget.active
         ? widget.height *
               (0.24 +
                   0.76 *
                       (0.35 + 0.65 * level) *
                       (0.45 + 0.55 * (0.5 + 0.5 * math.sin(phase + i * 0.9))))
-        : widget.height * 0.22;
+        : widget.height * idleFraction;
     return Container(
       width: 2.5,
       height: h.clamp(2.5, widget.height),
       decoration: BoxDecoration(
-        color: widget.active ? barColor : barColor.withValues(alpha: 0.24),
+        color: widget.active ? barColor : barColor.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(2),
       ),
     );
@@ -951,12 +954,12 @@ class PlanPickerCard extends StatelessWidget {
         ),
         if (selected)
           Positioned(
-            top: -5,
-            right: -5,
+            top: -4,
+            right: -4,
             child: IgnorePointer(
               child: Container(
-                width: 18,
-                height: 18,
+                width: 16,
+                height: 16,
                 decoration: BoxDecoration(
                   color: scheme.primary,
                   shape: BoxShape.circle,
@@ -967,7 +970,7 @@ class PlanPickerCard extends StatelessWidget {
                 ),
                 child: Icon(
                   Icons.check_rounded,
-                  size: 11,
+                  size: 10,
                   color: scheme.onPrimary,
                 ),
               ),
@@ -1019,7 +1022,7 @@ class NodeNameLabel extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
           decoration: BoxDecoration(
             color: appSurfaceColor(context),
             borderRadius: BorderRadius.circular(5),
@@ -1030,7 +1033,7 @@ class NodeNameLabel extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'monospace',
               fontSize: 8.5,
-              height: 1.1,
+              height: 1.0,
               fontWeight: FontWeight.w700,
               letterSpacing: 0.4,
               color: scheme.onSurface,

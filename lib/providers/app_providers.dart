@@ -50,7 +50,7 @@ class LogController extends Notifier<List<LogEntry>> {
         message: safeMessage,
       ),
     ];
-    state = next.length > 800 ? next.sublist(next.length - 800) : next;
+    state = next.length > 300 ? next.sublist(next.length - 300) : next;
   }
 
   void clear() => state = <LogEntry>[];
@@ -92,6 +92,21 @@ class TabIndexController extends Notifier<int> {
   @override
   int build() => 0;
   void set(int i) => state = i;
+}
+
+/// Tracks whether the Flutter UI is currently in the foreground so timers and
+/// continuous animations pause cleanly while the VPN runs in the background.
+final appInForegroundProvider =
+    NotifierProvider<AppForegroundController, bool>(
+      AppForegroundController.new,
+    );
+
+class AppForegroundController extends Notifier<bool> {
+  @override
+  bool build() => true;
+  void set(bool foreground) {
+    if (state != foreground) state = foreground;
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -827,6 +842,8 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
   Timer? _statTimer;
   Timer? _networkReconnectTimer;
   SpeedMeter? _meter;
+  bool _inForeground = true;
+  ConnectionSnapshot? _deferredSnapshot;
 
   @override
   ConnectionSnapshot build() {
@@ -861,10 +878,75 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
 
   void _setState(ConnectionSnapshot next) {
     final prevStatus = state.status;
+    // While the UI is backgrounded, skip redundant per-second byte/duration
+    // rebuilds; status transitions (drop/reconnect/error) still propagate.
+    if (!_inForeground && next.status == prevStatus) {
+      _deferredSnapshot = next;
+      return;
+    }
+    _deferredSnapshot = null;
     state = next;
     if (next.status != prevStatus) {
       _syncTile(next);
     }
+  }
+
+  /// Pauses foreground-only traffic polling when the app moves to background
+  /// and restores live updates immediately upon resume.
+  void setForeground(bool foreground) {
+    if (_inForeground == foreground) return;
+    _inForeground = foreground;
+    if (!foreground) {
+      _statTimer?.cancel();
+      _statTimer = null;
+      return;
+    }
+    final deferred = _deferredSnapshot;
+    _deferredSnapshot = null;
+    if (deferred != null) {
+      state = deferred;
+    }
+    final backend = _backend;
+    if (backend != null && state.status == ConnectionStatus.connected) {
+      _startStatTimer(backend);
+    }
+  }
+
+  void _startStatTimer(TunnelBackend backend) {
+    _statTimer?.cancel();
+    if (!_inForeground) return;
+    _meter ??= SpeedMeter();
+    _statTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!_inForeground) return;
+      if (backend is TunnelStats) {
+        final TunnelStats stats = backend as TunnelStats;
+        final s = _meter!.sample(
+          stats.uploadBytes,
+          stats.downloadBytes,
+          DateTime.now(),
+        );
+        state = state.copyWith(
+          uploadBytesPerSec: s.upBps,
+          downloadBytesPerSec: s.downBps,
+          totalUploadBytes: stats.uploadBytes,
+          totalDownloadBytes: stats.downloadBytes,
+        );
+      }
+      final current = state;
+      if (current.status != ConnectionStatus.connected) return;
+      ref
+          .read(trafficHistoryProvider.notifier)
+          .record(
+            uploadBytesPerSec: current.uploadBytesPerSec,
+            downloadBytesPerSec: current.downloadBytesPerSec,
+            totalUploadBytes: current.totalUploadBytes > 0
+                ? current.totalUploadBytes
+                : null,
+            totalDownloadBytes: current.totalDownloadBytes > 0
+                ? current.totalDownloadBytes
+                : null,
+          );
+    });
   }
 
   /// Debounced reconnect when Android reports a switch between non-VPN
@@ -1030,36 +1112,7 @@ class ConnectionController extends Notifier<ConnectionSnapshot> {
     // One-second sampling drives both the live figures and the dashboard chart.
     // OpenVPN reports its own rates; counter-based tunnels are converted here.
     _meter = SpeedMeter();
-    _statTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (backend is TunnelStats) {
-        final TunnelStats stats = backend as TunnelStats;
-        final s = _meter!.sample(
-          stats.uploadBytes,
-          stats.downloadBytes,
-          DateTime.now(),
-        );
-        state = state.copyWith(
-          uploadBytesPerSec: s.upBps,
-          downloadBytesPerSec: s.downBps,
-          totalUploadBytes: stats.uploadBytes,
-          totalDownloadBytes: stats.downloadBytes,
-        );
-      }
-      final current = state;
-      if (current.status != ConnectionStatus.connected) return;
-      ref
-          .read(trafficHistoryProvider.notifier)
-          .record(
-            uploadBytesPerSec: current.uploadBytesPerSec,
-            downloadBytesPerSec: current.downloadBytesPerSec,
-            totalUploadBytes: current.totalUploadBytes > 0
-                ? current.totalUploadBytes
-                : null,
-            totalDownloadBytes: current.totalDownloadBytes > 0
-                ? current.totalDownloadBytes
-                : null,
-          );
-    });
+    _startStatTimer(backend);
   }
 
   Future<void> disconnect() async {

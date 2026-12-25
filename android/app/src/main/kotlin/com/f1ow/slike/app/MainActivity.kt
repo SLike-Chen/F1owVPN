@@ -1,10 +1,12 @@
 package com.f1ow.slike.app
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -35,6 +37,9 @@ class MainActivity : FlutterActivity() {
         private const val TILE_CHANNEL = "com.f1ow.slike.app/tile"
         private const val AVATAR_PICK_REQUEST = 0x4F71
         private const val WG_PREPARE_REQUEST = 0x4F72
+        private const val NOTIF_PERM_REQUEST = 0x4F73
+        private const val PREFS_NAME = "f1ow_native_prefs"
+        private const val KEY_NOTIF_ASKED = "notif_perm_asked"
         private const val AVATAR_SOURCE_MAX_EDGE = 2048
         private const val AVATAR_FINAL_MAX_EDGE = 512
     }
@@ -205,6 +210,9 @@ class MainActivity : FlutterActivity() {
                     pendingTileToggle = false
                     result.success(pending)
                 }
+                "requestNotificationPermission" -> {
+                    result.success(requestNotificationPermissionIfNeeded())
+                }
                 else -> result.notImplemented()
             }
         }
@@ -229,6 +237,21 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun requestNotificationPermissionIfNeeded(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        val granted = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) return true
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_NOTIF_ASKED, false)) return false
+        prefs.edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
+        requestPermissions(
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            NOTIF_PERM_REQUEST
+        )
+        return false
     }
 
     private fun launchAvatarPicker(result: MethodChannel.Result) {

@@ -37,7 +37,7 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
   late final AnimationController _breath = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 4000),
-  )..repeat(reverse: true);
+  );
   late final AnimationController _spin = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1400),
@@ -143,8 +143,18 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     final connected = snapshot.status == ConnectionStatus.connected;
     final unverified = snapshot.status == ConnectionStatus.unverified;
     final busy = snapshot.busy;
+    final inForeground = ref.watch(appInForegroundProvider);
+    final activeTab = ref.watch(tabIndexProvider);
+    final shouldBreathe = connected && inForeground && activeTab == 0;
 
-    if (busy) {
+    if (shouldBreathe) {
+      if (!_breath.isAnimating) _breath.repeat(reverse: true);
+    } else if (_breath.isAnimating) {
+      _breath.stop();
+      _breath.value = 0;
+    }
+
+    if (busy && inForeground) {
       if (!_spin.isAnimating) _spin.repeat();
     } else if (_spin.isAnimating) {
       _spin.stop();
@@ -182,7 +192,7 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     };
 
     final size = widget.size;
-    final core = size * 0.72;
+    final core = size * 0.68;
 
     return Semantics(
       button: true,
@@ -338,14 +348,12 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
                               shape: BoxShape.circle,
                               color: tone,
                               border: Border.all(
-                                color: connected
-                                    ? AppColors.connected.withValues(alpha: 0.65)
-                                    : tone,
-                                width: connected ? 1.5 : 1.0,
+                                color: tone,
+                                width: 1.0,
                               ),
                               boxShadow: AppShadows.glow(
                                 connected ? AppColors.connected : tone,
-                                connected ? 0.42 : 0.0,
+                                connected ? 0.34 : 0.0,
                               ),
                             ),
                             child: Center(

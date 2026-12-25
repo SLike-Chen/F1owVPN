@@ -36,15 +36,15 @@ class UserAvatar extends StatelessWidget {
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: scheme.primary,
+        color: appSurfaceColor(context),
       ),
       child: Center(
         child: Text(
           initial,
           style: TextStyle(
             fontSize: size * 0.42,
-            fontWeight: FontWeight.w800,
-            color: scheme.onPrimary,
+            fontWeight: FontWeight.w700,
+            color: scheme.onSurface,
           ),
         ),
       ),

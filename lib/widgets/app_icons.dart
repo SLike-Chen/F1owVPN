@@ -61,6 +61,9 @@ enum AppIconName {
   file,
   imageOff,
   sort,
+  protocolGuide,
+  splitTunnel,
+  theme,
 }
 
 class AppIconPalette {
@@ -431,15 +434,19 @@ class _MonoIconPainter extends CustomPainter {
         );
 
       case AppIconName.refresh:
+        // Clean 280° circular arc with a crisp tangential arrowhead at top-right.
         canvas.drawArc(
-          Rect.fromCircle(center: const Offset(12, 12), radius: 7.4),
-          -math.pi * 0.72,
+          Rect.fromCircle(center: const Offset(12, 12), radius: 7.2),
+          -math.pi * 0.20,
           math.pi * 1.56,
           false,
           stroke,
         );
-        canvas.drawLine(const Offset(16.6, 4.6), const Offset(17.4, 8.6), stroke);
-        canvas.drawLine(const Offset(13.4, 8.4), const Offset(17.4, 8.6), stroke);
+        final head = Path()
+          ..moveTo(15.2, 5.2)
+          ..lineTo(18.6, 7.6)
+          ..lineTo(14.8, 9.2);
+        canvas.drawPath(head, stroke);
 
       case AppIconName.key:
         canvas.drawCircle(const Offset(8.6, 12.0), 3.8, stroke);
@@ -459,6 +466,18 @@ class _MonoIconPainter extends CustomPainter {
         canvas.drawLine(const Offset(15.6, 15.6), const Offset(19.2, 12.0), stroke);
 
       case AppIconName.config:
+        // Geometric folder / configuration profile icon.
+        final folder = Path()
+          ..moveTo(4.2, 7.4)
+          ..lineTo(9.4, 7.4)
+          ..lineTo(11.4, 9.4)
+          ..lineTo(19.8, 9.4)
+          ..lineTo(19.8, 18.2)
+          ..lineTo(4.2, 18.2)
+          ..close();
+        canvas.drawPath(folder, stroke);
+        canvas.drawLine(const Offset(8.0, 13.8), const Offset(16.0, 13.8), stroke);
+
       case AppIconName.control:
       case AppIconName.advanced:
         canvas.drawLine(const Offset(4.4, 7.6), const Offset(19.6, 7.6), stroke);
@@ -467,6 +486,61 @@ class _MonoIconPainter extends CustomPainter {
         canvas.drawCircle(const Offset(9.2, 7.6), 1.9, fill);
         canvas.drawCircle(const Offset(15.4, 12.0), 1.9, fill);
         canvas.drawCircle(const Offset(10.8, 16.4), 1.9, fill);
+
+      case AppIconName.protocolGuide:
+        // Open guide book icon for protocol recommendations.
+        final leftPage = Path()
+          ..moveTo(12, 6.4)
+          ..cubicTo(10.0, 5.2, 6.8, 5.2, 4.4, 6.2)
+          ..lineTo(4.4, 17.8)
+          ..cubicTo(6.8, 16.8, 10.0, 16.8, 12, 18.0);
+        final rightPage = Path()
+          ..moveTo(12, 6.4)
+          ..cubicTo(14.0, 5.2, 17.2, 5.2, 19.6, 6.2)
+          ..lineTo(19.6, 17.8)
+          ..cubicTo(17.2, 16.8, 14.0, 16.8, 12, 18.0);
+        canvas.drawPath(leftPage, stroke);
+        canvas.drawPath(rightPage, stroke);
+        canvas.drawLine(const Offset(12, 6.4), const Offset(12, 18.0), stroke);
+
+      case AppIconName.splitTunnel:
+        // Four-app grid with one bypassed corner dot.
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(4.6, 4.6, 6.0, 6.0),
+            const Radius.circular(1.6),
+          ),
+          stroke,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(13.4, 4.6, 6.0, 6.0),
+            const Radius.circular(1.6),
+          ),
+          stroke,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(4.6, 13.4, 6.0, 6.0),
+            const Radius.circular(1.6),
+          ),
+          stroke,
+        );
+        canvas.drawCircle(const Offset(16.4, 16.4), 2.8, stroke);
+
+      case AppIconName.theme:
+        // Half-filled contrast circle for appearance/theme.
+        canvas.drawCircle(const Offset(12, 12), 7.8, stroke);
+        final half = Path()
+          ..moveTo(12, 4.2)
+          ..arcTo(
+            Rect.fromCircle(center: const Offset(12, 12), radius: 7.8),
+            -math.pi / 2,
+            math.pi,
+            false,
+          )
+          ..close();
+        canvas.drawPath(half, fill);
 
       case AppIconName.logs:
       case AppIconName.file:

@@ -422,12 +422,14 @@ class AppGroup extends StatelessWidget {
     this.header,
     this.footer,
     this.padding = EdgeInsets.zero,
+    this.dividerIndent = 48,
   });
 
   final List<Widget> children;
   final String? header;
   final String? footer;
   final EdgeInsetsGeometry padding;
+  final double dividerIndent;
 
   @override
   Widget build(BuildContext context) {
@@ -440,7 +442,7 @@ class AppGroup extends StatelessWidget {
           Divider(
             height: 0.6,
             thickness: 0.6,
-            indent: 16,
+            indent: dividerIndent,
             endIndent: 16,
             color: appSeparatorColor(context),
           ),
