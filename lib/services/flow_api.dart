@@ -40,7 +40,7 @@ class FlowApiClient {
     this.timeout = const Duration(seconds: 20),
     String? appVersion,
   })  : _client = client ?? http.Client(),
-        appVersion = appVersion ?? '1.3.0';
+        appVersion = appVersion ?? '1.4.0';
 
   final http.Client _client;
   final Duration timeout;

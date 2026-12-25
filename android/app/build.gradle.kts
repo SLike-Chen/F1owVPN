@@ -47,8 +47,8 @@ android {
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
-        versionCode = System.getenv("F1OW_VERSION_CODE")?.toIntOrNull() ?: 13
-        versionName = System.getenv("F1OW_VERSION_NAME") ?: "1.3.0"
+        versionCode = System.getenv("F1OW_VERSION_CODE")?.toIntOrNull() ?: flutter.versionCode
+        versionName = System.getenv("F1OW_VERSION_NAME") ?: flutter.versionName
     }
 
     if (hasReleaseSigning) {
