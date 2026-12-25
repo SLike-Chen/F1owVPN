@@ -1,5 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The wordmark fills ~64% of its canvas; the 15% inset keeps it well inside the adaptive-icon safe zone so it no longer crowds the mask. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/f1ow_wordmark"
-    android:inset="15%" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Outer concentric hairline ring -->
+    <path
+        android:pathData="M54,20 A34,34 0 1,0 53.99,20 Z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#33FAFAFA"
+        android:fillColor="#00000000" />
+
+    <!-- Inner concentric hairline ring -->
+    <path
+        android:pathData="M54,27 A27,27 0 1,0 53.99,27 Z"
+        android:strokeWidth="1.4"
+        android:strokeColor="#66FAFAFA"
+        android:fillColor="#00000000" />
+
+    <!-- Geometric Swiss "F1" emblem -->
+    <!-- F vertical stem -->
+    <path
+        android:pathData="M40,40 L45.5,40 L45.5,68 L40,68 Z"
+        android:fillColor="#FAFAFA" />
+    <!-- F top bar -->
+    <path
+        android:pathData="M40,40 L56.5,40 L56.5,45.2 L40,45.2 Z"
+        android:fillColor="#FAFAFA" />
+    <!-- F mid bar -->
+    <path
+        android:pathData="M40,51.5 L53,51.5 L53,56.5 L40,56.5 Z"
+        android:fillColor="#FAFAFA" />
+    <!-- 1 vertical pillar -->
+    <path
+        android:pathData="M62.2,40 L67.6,40 L67.6,68 L62.2,68 Z"
+        android:fillColor="#FAFAFA" />
+    <!-- 1 top notch -->
+    <path
+        android:pathData="M58.4,45.4 L62.2,40 L62.2,45.4 Z"
+        android:fillColor="#FAFAFA" />
+    <!-- Orbiting signal node dot -->
+    <path
+        android:pathData="M78.0,30.0 A2.6,2.6 0 1,0 77.99,30.0 Z"
+        android:fillColor="#FAFAFA" />
+</vector>

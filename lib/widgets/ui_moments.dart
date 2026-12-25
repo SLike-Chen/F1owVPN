@@ -260,23 +260,27 @@ class _OdometerDigit extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRect(
       child: AnimatedSwitcher(
-        duration: duration,
+        duration: const Duration(milliseconds: 220),
         switchInCurve: AppMotion.enter,
         switchOutCurve: AppMotion.exit,
         transitionBuilder: (child, animation) {
           final isIncoming = child.key == ValueKey(digit);
-          final offset = isIncoming
-              ? Tween<Offset>(
-                  begin: const Offset(0, 0.55),
-                  end: Offset.zero,
-                ).animate(animation)
-              : Tween<Offset>(
-                  begin: const Offset(0, -0.55),
-                  end: Offset.zero,
-                ).animate(animation);
+          final fade = isIncoming
+              ? CurvedAnimation(
+                  parent: animation,
+                  curve: const Interval(0.25, 1.0, curve: Curves.easeOut),
+                )
+              : CurvedAnimation(
+                  parent: animation,
+                  curve: const Interval(0.0, 0.55, curve: Curves.easeIn),
+                );
+          final slide = Tween<Offset>(
+            begin: isIncoming ? const Offset(0, 0.55) : const Offset(0, -0.55),
+            end: Offset.zero,
+          ).animate(animation);
           return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(position: offset, child: child),
+            opacity: fade,
+            child: SlideTransition(position: slide, child: child),
           );
         },
         layoutBuilder: (currentChild, previousChildren) => Stack(
@@ -969,6 +973,70 @@ class PlanPickerCard extends StatelessWidget {
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 9. NodeNameLabel (replaces trailing 🆕 emoji with crisp monochrome NEW pill)
+// ---------------------------------------------------------------------------
+class NodeNameLabel extends StatelessWidget {
+  const NodeNameLabel(
+    this.text, {
+    super.key,
+    this.style,
+    this.maxLines = 1,
+    this.overflow = TextOverflow.ellipsis,
+  });
+
+  final String text;
+  final TextStyle? style;
+  final int maxLines;
+  final TextOverflow overflow;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasNew = text.contains('🆕');
+    final clean = hasNew
+        ? text.replaceAll('🆕', '').replaceAll(RegExp(r'\s{2,}'), ' ').trim()
+        : text;
+    if (!hasNew) {
+      return Text(clean, maxLines: maxLines, overflow: overflow, style: style);
+    }
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Flexible(
+          child: Text(
+            clean,
+            maxLines: maxLines,
+            overflow: overflow,
+            style: style,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+          decoration: BoxDecoration(
+            color: appSurfaceColor(context),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: appStrongBorder(context), width: 1),
+          ),
+          child: Text(
+            'NEW',
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 8.5,
+              height: 1.1,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.4,
+              color: scheme.onSurface,
+            ),
+          ),
+        ),
       ],
     );
   }

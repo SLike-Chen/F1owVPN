@@ -36,11 +36,7 @@ class UserAvatar extends StatelessWidget {
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.brandSky, scheme.primary],
-        ),
+        color: scheme.primary,
       ),
       child: Center(
         child: Text(
@@ -48,7 +44,7 @@ class UserAvatar extends StatelessWidget {
           style: TextStyle(
             fontSize: size * 0.42,
             fontWeight: FontWeight.w800,
-            color: Colors.white,
+            color: scheme.onPrimary,
           ),
         ),
       ),
@@ -64,8 +60,8 @@ class UserAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: scheme.primary.withValues(alpha: 0.22),
-          width: 1.2,
+          color: appStrongBorder(context),
+          width: 1.0,
         ),
       ),
       child: ClipOval(
@@ -99,11 +95,11 @@ class UserAvatar extends StatelessWidget {
                 color: scheme.primary,
                 border: Border.all(color: appCardColor(context), width: 1.5),
               ),
-              child: const Center(
+              child: Center(
                 child: AppIcon(
                   AppIconName.edit,
                   size: 10,
-                  color: Colors.white,
+                  color: scheme.onPrimary,
                   muted: true,
                 ),
               ),

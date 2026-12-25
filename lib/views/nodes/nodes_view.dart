@@ -549,8 +549,10 @@ class _RoundIconButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: appToneColor(context),
-        shape: const CircleBorder(),
+        color: appSurfaceColor(context),
+        shape: CircleBorder(
+          side: BorderSide(color: appCardBorder(context), width: 1),
+        ),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onPressed,
@@ -561,7 +563,7 @@ class _RoundIconButton extends StatelessWidget {
               data: IconThemeData(
                 color: onPressed == null
                     ? Theme.of(context).colorScheme.outline
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                    : Theme.of(context).colorScheme.onSurface,
               ),
               child: Center(child: icon),
             ),
@@ -625,20 +627,10 @@ class _NodeRow extends StatelessWidget {
                 InkWell(
                   onTap: onTap,
                   highlightColor: scheme.onSurface.withValues(alpha: 0.04),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? appSurfaceColor(context)
-                          : Colors.transparent,
-                      border: selected
-                          ? Border(
-                              left: BorderSide(
-                                color: scheme.primary,
-                                width: 2.5,
-                              ),
-                            )
-                          : null,
-                    ),
+                  child: ColoredBox(
+                    color: selected
+                        ? appSurfaceColor(context)
+                        : Colors.transparent,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
                       child: Row(
@@ -653,15 +645,15 @@ class _NodeRow extends StatelessWidget {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
+                            child: NodeNameLabel(
                               localizedNodeName(node),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: selected
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                                 letterSpacing: -0.2,
                                 color: scheme.onSurface,
                               ),

@@ -867,8 +867,9 @@ class _ThemeSegmented extends StatelessWidget {
           height: 40,
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: appToneColor(context),
+            color: appSurfaceColor(context),
             borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: appCardBorder(context), width: 1),
           ),
           child: Stack(
             children: [
@@ -881,23 +882,9 @@ class _ThemeSegmented extends StatelessWidget {
                 bottom: 0,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: dark
-                        ? Color.lerp(
-                            AppColors.toneDark,
-                            AppColors.accentDark,
-                            0.42,
-                          )
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: dark
-                        ? null
-                        : const [
-                            BoxShadow(
-                              color: Color(0x14000000),
-                              blurRadius: 4,
-                              offset: Offset(0, 1),
-                            ),
-                          ],
+                    color: dark ? AppColors.toneDark : AppColors.cardLight,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: appStrongBorder(context), width: 1),
                   ),
                 ),
               ),

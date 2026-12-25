@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/design.dart';
+
 import '../../providers/app_providers.dart';
 import '../../widgets/app_icons.dart';
 
@@ -197,7 +199,7 @@ class _AvatarCropPageState extends ConsumerState<AvatarCropPage> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        backgroundColor: const Color(0xFF0E1117),
+        backgroundColor: AppColors.pageDark,
         body: SafeArea(
           child: Column(
             children: [
@@ -324,7 +326,7 @@ class _AvatarCropPageState extends ConsumerState<AvatarCropPage> {
               Container(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF141820),
+                  color: AppColors.cardDark,
                   border: Border(
                     top: BorderSide(
                       color: Colors.white.withValues(alpha: 0.08),

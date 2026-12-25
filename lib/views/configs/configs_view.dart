@@ -4,6 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/design.dart';
+
 import '../../models/app_config.dart';
 import '../../models/protocol_type.dart';
 import '../../providers/app_providers.dart';
@@ -162,8 +164,8 @@ class ConfigsView extends ConsumerWidget {
                   itemBuilder: (context, i) {
                     final c = configs[i];
                     final statusColor = c.ok
-                        ? const Color(0xFF4CAF50)
-                        : const Color(0xFFE53935);
+                        ? AppColors.connected
+                        : AppColors.danger;
                     return AppCard(
                       padding: EdgeInsets.zero,
                       child: ListTile(

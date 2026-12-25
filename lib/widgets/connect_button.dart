@@ -182,7 +182,7 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
     };
 
     final size = widget.size;
-    final core = size * 0.78;
+    final core = size * 0.72;
 
     return Semantics(
       button: true,
@@ -359,8 +359,8 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
                                       color: orbFg,
                                       muted: true,
                                       size: size *
-                                          (widget.compact ? 0.30 : 0.19),
-                                      strokeWidth: 2.1,
+                                          (widget.compact ? 0.28 : 0.19),
+                                      strokeWidth: 2.0,
                                     ),
                                   ),
                                   if (!widget.compact) ...[

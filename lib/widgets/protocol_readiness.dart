@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme/design.dart';
+
 import '../models/protocol_type.dart';
 import 'app_icons.dart';
 
@@ -50,8 +52,8 @@ class ProtocolReadiness extends StatelessWidget {
                     context,
                     p,
                     implemented(p)
-                        ? const Color(0xFF4CAF50)
-                        : const Color(0xFFFFB300),
+                        ? AppColors.connected
+                        : AppColors.warning,
                   ),
               ],
             ),

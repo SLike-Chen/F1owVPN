@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/design.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/design.dart';
 import '../../providers/session_providers.dart';
 import '../../widgets/app_icons.dart';
 import 'splash_view.dart';
@@ -45,26 +45,9 @@ class _LoginViewState extends ConsumerState<LoginView> {
     final busy = session.busy;
 
     return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Stack(
         children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(gradient: AppGradients.page(context)),
-            ),
-          ),
-          Positioned(
-            top: -120,
-            right: -100,
-            child: _Glow(color: scheme.primary, size: 320),
-          ),
-          Positioned(
-            bottom: -140,
-            left: -120,
-            child: _Glow(
-              color: scheme.primary.withValues(alpha: 0.55),
-              size: 360,
-            ),
-          ),
           SafeArea(
             child: Center(
               child: SingleChildScrollView(
@@ -311,29 +294,6 @@ class _ErrorBanner extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Glow extends StatelessWidget {
-  const _Glow({required this.color, required this.size});
-
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0)],
-          ),
-        ),
       ),
     );
   }

@@ -201,4 +201,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
   });
+
+  testWidgets('NodeNameLabel replaces trailing 🆕 emoji with NEW badge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: NodeNameLabel('香港 2 🆕'),
+        ),
+      ),
+    );
+    expect(find.text('香港 2'), findsOneWidget);
+    expect(find.text('NEW'), findsOneWidget);
+    expect(find.textContaining('🆕'), findsNothing);
+  });
 }

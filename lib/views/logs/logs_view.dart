@@ -11,7 +11,7 @@ class LogsView extends ConsumerWidget {
   const LogsView({super.key});
 
   Color _levelColor(LogLevel l) => switch (l) {
-    LogLevel.debug => const Color(0xFF90A4AE),
+    LogLevel.debug => const Color(0xFF96969D),
     LogLevel.info => AppColors.info,
     LogLevel.warning => AppColors.warning,
     LogLevel.error => AppColors.danger,

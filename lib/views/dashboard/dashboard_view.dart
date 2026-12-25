@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -417,8 +416,8 @@ class StatusHero extends ConsumerWidget {
     final endpoint = probe.endpoint;
     final connected = snapshot.status == ConnectionStatus.connected;
     final failed = probe.failed || snapshot.status == ConnectionStatus.error;
-
     final busy = snapshot.busy;
+
     final tint = switch (snapshot.status) {
       ConnectionStatus.connected => AppColors.connected,
       ConnectionStatus.error => AppColors.danger,
@@ -439,213 +438,172 @@ class StatusHero extends ConsumerWidget {
         ? '正在获取出口信息…'
         : _locationLine(endpoint);
 
-    return TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: tint),
-      duration: AppMotion.slow,
-      curve: AppMotion.enter,
-      builder: (context, animatedTint, _) {
-        final tone = animatedTint ?? tint;
-        return AppCard(
-          padding: EdgeInsets.zero,
-          color: appCardColor(context),
-          border: BorderSide(
-            color: snapshot.status == ConnectionStatus.connected
-                ? AppColors.connected.withValues(alpha: dark ? 0.35 : 0.28)
-                : appStrongBorder(context),
-            width: 1,
-          ),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const AppIcon(AppIconName.status, size: 20),
-                        const SizedBox(width: 6),
-                        Text(
-                          '状态',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.1,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        _StateChip(look: look, busy: busy),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      height: 96,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          // Aura is centred on the button itself, not the card.
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            width: 96,
-                            height: 96,
-                            child: IgnorePointer(
-                              child: OverflowBox(
-                                maxWidth: 300,
-                                maxHeight: 300,
-                                child: SizedBox(
-                                  width: 300,
-                                  height: 300,
-                                  child: _StatusAura(
-                                    tone: tone,
-                                    dark: dark,
-                                    status: snapshot.status,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Positioned.fill(
-                            child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        _CountryBlob(code: countryCode, connected: connected),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => ref
-                                .read(exitProbeProvider.notifier)
-                                .refresh(
-                                  host: node?.host,
-                                  latencyHost: node?.host,
-                                  force: true,
-                                ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  height: 30,
-                                  child: AnimatedSwitcher(
-                                    duration: AppMotion.normal,
-                                    child: Align(
-                                      key: ValueKey(
-                                        '${endpoint?.ip}-${probe.failed}',
-                                      ),
-                                      alignment: Alignment.centerLeft,
-                                      child: failed
-                                          ? Text(
-                                              '检测失败',
-                                              style: TextStyle(
-                                                fontSize: 21,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: -0.3,
-                                                color: scheme.error,
-                                              ),
-                                            )
-                                          : FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              alignment: Alignment.centerLeft,
-                                              child: Text(
-                                                endpoint?.ip ?? '— — —',
-                                                maxLines: 1,
-                                                style: TextStyle(
-                                                  fontSize: 21,
-                                                  fontWeight: FontWeight.w800,
-                                                  letterSpacing: -0.4,
-                                                  height: 1.1,
-                                                  color: scheme.onSurface,
-                                                  fontFeatures: const [
-                                                    FontFeature.tabularFigures(),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  failed ? '点击地址重试' : (subtitle ?? ' '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: failed
-                                        ? scheme.error.withValues(alpha: 0.85)
-                                        : scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    _InfoChip(
-                                      label: endpoint?.kind.labelZh ?? '未知',
-                                      emphasized:
-                                          endpoint?.kind ==
-                                          EndpointKind.residential,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    _QualityChip(quality: endpoint?.quality),
-                                    if (!failed &&
-                                        endpoint != null &&
-                                        endpoint.ip.isNotEmpty) ...[
-                                      const SizedBox(width: 6),
-                                      InlineCopyButton(
-                                        textToCopy: endpoint.ip,
-                                        label: 'IP',
-                                        copiedLabel: '已复制',
-                                        compact: true,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const SizedBox(width: 96),
-                      ],
-                    ),
-                          ),
-                          const Positioned(
-                            right: 0,
-                            top: 0,
-                            width: 96,
-                            height: 96,
-                            child: ConnectButton(size: 96, compact: true),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _Metric(
-                          label: '运行时长',
-                          value: connected
-                              ? _formatDuration(snapshot.duration)
-                              : (snapshot.busy ? '连接中…' : '—'),
-                        ),
-                        const SizedBox(width: 20),
-                        Expanded(
-                          child: _Metric(
-                            label: '组织',
-                            value: endpoint?.shortOrg ?? '—',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+    return AppCard(
+      padding: EdgeInsets.zero,
+      color: appCardColor(context),
+      border: BorderSide(
+        color: snapshot.status == ConnectionStatus.connected
+            ? AppColors.connected.withValues(alpha: dark ? 0.42 : 0.34)
+            : appStrongBorder(context),
+        width: 1,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Top header bar: status + inline copy IP pinned cleanly top-right.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 14, 11),
+            child: Row(
+              children: [
+                AppIcon(AppIconName.status, size: 18, color: tint),
+                const SizedBox(width: 7),
+                Text(
+                  '状态',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.1,
+                    color: scheme.onSurface,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                _StateChip(look: look, busy: busy),
+                const Spacer(),
+                if (!failed && endpoint != null && endpoint.ip.isNotEmpty)
+                  InlineCopyButton(
+                    textToCopy: endpoint.ip,
+                    label: 'IP',
+                    copiedLabel: '已复制',
+                    compact: true,
+                  ),
+              ],
+            ),
           ),
-        );
-      },
+          Divider(height: 1, thickness: 1, color: appCardBorder(context)),
+          // Middle stage: clean separation between endpoint info and Breath Orb.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _CountryBlob(code: countryCode, connected: connected),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => ref
+                        .read(exitProbeProvider.notifier)
+                        .refresh(
+                          host: node?.host,
+                          latencyHost: node?.host,
+                          force: true,
+                        ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          height: 28,
+                          child: AnimatedSwitcher(
+                            duration: AppMotion.normal,
+                            child: Align(
+                              key: ValueKey(
+                                '${endpoint?.ip}-${probe.failed}',
+                              ),
+                              alignment: Alignment.centerLeft,
+                              child: failed
+                                  ? Text(
+                                      '检测失败',
+                                      style: TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.3,
+                                        color: scheme.error,
+                                      ),
+                                    )
+                                  : FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        endpoint?.ip ?? '— — —',
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontSize: 21,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.4,
+                                          height: 1.1,
+                                          color: scheme.onSurface,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          failed ? '点击地址重试' : (subtitle ?? ' '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: failed
+                                ? scheme.error.withValues(alpha: 0.85)
+                                : scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            _InfoChip(
+                              label: endpoint?.kind.labelZh ?? '未知',
+                              emphasized:
+                                  endpoint?.kind == EndpointKind.residential,
+                            ),
+                            _QualityChip(quality: endpoint?.quality),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const ConnectButton(size: 86, compact: true),
+              ],
+            ),
+          ),
+          Divider(height: 1, thickness: 1, color: appCardBorder(context)),
+          // Bottom caption bar matching UI Moments card footers.
+          ColoredBox(
+            color: appSurfaceColor(context),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Metric(
+                    label: '运行时长',
+                    value: connected
+                        ? _formatDuration(snapshot.duration)
+                        : (snapshot.busy ? '连接中…' : '—'),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: _Metric(
+                      label: '组织',
+                      value: endpoint?.shortOrg ?? '—',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -719,7 +677,6 @@ class _CountryBlob extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final normalized = code.trim().toUpperCase();
     final emoji = CountryFlag.emojiFor(normalized);
     return AnimatedContainer(
@@ -727,9 +684,14 @@ class _CountryBlob extends StatelessWidget {
       width: 46,
       height: 46,
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(17),
-        boxShadow: connected ? AppShadows.glow(scheme.primary, 0.35) : null,
+        color: appSurfaceColor(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: connected
+              ? AppColors.connected.withValues(alpha: 0.45)
+              : appCardBorder(context),
+          width: 1,
+        ),
       ),
       alignment: Alignment.center,
       child: emoji.isEmpty
@@ -753,9 +715,15 @@ class _InfoChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: emphasized
-            ? color.withValues(alpha: 0.13)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.9),
+            ? color.withValues(alpha: 0.12)
+            : appSurfaceColor(context),
         borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: emphasized
+              ? color.withValues(alpha: 0.30)
+              : appCardBorder(context),
+          width: 1,
+        ),
       ),
       child: Text(
         label,
@@ -781,7 +749,7 @@ class _QualityChip extends StatelessWidget {
     final resolved = quality ?? LinkQuality.unknown;
     final color = switch (resolved) {
       LinkQuality.excellent => AppColors.connected,
-      LinkQuality.good => const Color(0xFF30B0C7),
+      LinkQuality.good => scheme.onSurface,
       LinkQuality.fair => AppColors.warning,
       LinkQuality.poor => AppColors.danger,
       LinkQuality.unknown => scheme.onSurfaceVariant,
@@ -790,8 +758,16 @@ class _QualityChip extends StatelessWidget {
       duration: AppMotion.normal,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
+        color: resolved == LinkQuality.good
+            ? appSurfaceColor(context)
+            : color.withValues(alpha: 0.11),
         borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: resolved == LinkQuality.good
+              ? appStrongBorder(context)
+              : color.withValues(alpha: 0.25),
+          width: 1,
+        ),
       ),
       child: Text(
         resolved == LinkQuality.unknown ? '质量 —' : '质量 ${resolved.labelZh}',
@@ -853,227 +829,6 @@ class _Metric extends StatelessWidget {
 /// Animated aura behind the status card. Each connection phase gets its own
 /// motion language: calm contours when idle, expanding rings while connecting,
 /// and a slow orbital breath once the tunnel is live.
-class _StatusAura extends StatefulWidget {
-  const _StatusAura({
-    required this.tone,
-    required this.dark,
-    required this.status,
-  });
-
-  final Color tone;
-  final bool dark;
-  final ConnectionStatus status;
-
-  @override
-  State<_StatusAura> createState() => _StatusAuraState();
-}
-
-class _StatusAuraState extends State<_StatusAura>
-    with TickerProviderStateMixin {
-  late final AnimationController _ambient = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 6200),
-  )..repeat();
-  late final AnimationController _transition = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 760),
-    value: 1,
-  );
-
-  @override
-  void didUpdateWidget(covariant _StatusAura oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.status != widget.status) {
-      _transition.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _ambient.dispose();
-    _transition.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([_ambient, _transition]),
-      builder: (context, _) => CustomPaint(
-        painter: _StatusAuraPainter(
-          tone: widget.tone,
-          dark: widget.dark,
-          phase: _ambient.value,
-          reveal: Curves.easeOutCubic.transform(_transition.value),
-          status: widget.status,
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusAuraPainter extends CustomPainter {
-  const _StatusAuraPainter({
-    required this.tone,
-    required this.dark,
-    required this.phase,
-    required this.reveal,
-    required this.status,
-  });
-
-  final Color tone;
-  final bool dark;
-  final double phase;
-  final double reveal;
-  final ConnectionStatus status;
-
-  bool get _busy =>
-      status == ConnectionStatus.connecting ||
-      status == ConnectionStatus.reconnecting ||
-      status == ConnectionStatus.disconnecting;
-
-  /// The aura is painted on a square canvas whose centre is the centre of the
-  /// connect button, so every ring and glow is concentric with it. Radii are
-  /// in logical pixels measured from the button centre (button radius ≈ 48).
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final breath = 0.5 + 0.5 * math.sin(phase * math.pi * 2);
-    const maxR = 92.0;
-
-    final glowRadius = _busy ? 86 + 6 * breath : 80.0;
-    final glowAlpha = switch (status) {
-      ConnectionStatus.connected => 0.26 + 0.05 * breath,
-      ConnectionStatus.connecting ||
-      ConnectionStatus.reconnecting => 0.22 + 0.10 * breath,
-      ConnectionStatus.error => 0.16,
-      ConnectionStatus.unverified => 0.12,
-      _ => dark ? 0.10 : 0.07,
-    };
-    canvas.drawCircle(
-      center,
-      glowRadius,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            tone.withValues(alpha: glowAlpha),
-            tone.withValues(alpha: 0.0),
-          ],
-        ).createShader(Rect.fromCircle(center: center, radius: glowRadius)),
-    );
-
-    switch (status) {
-      case ConnectionStatus.disconnected:
-      case ConnectionStatus.unverified:
-        // Quiet concentric contours.
-        for (var i = 0; i < 3; i++) {
-          canvas.drawCircle(
-            center,
-            58.0 + i * 15,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1
-              ..color = tone.withValues(
-                alpha: (dark ? 0.20 : 0.15) * (1 - i * 0.28),
-              ),
-          );
-        }
-      case ConnectionStatus.connecting:
-      case ConnectionStatus.reconnecting:
-      case ConnectionStatus.disconnecting:
-        for (var i = 0; i < 3; i++) {
-          final progress = (phase + i / 3) % 1;
-          final radius = 54 + (maxR - 54) * progress;
-          canvas.drawCircle(
-            center,
-            radius,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.4
-              ..color = tone.withValues(alpha: (1 - progress) * 0.34),
-          );
-        }
-        canvas.save();
-        canvas.translate(center.dx, center.dy);
-        canvas.rotate(phase * math.pi * 2);
-        canvas.drawArc(
-          Rect.fromCircle(center: Offset.zero, radius: 60),
-          0,
-          math.pi * 0.62,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2
-            ..strokeCap = StrokeCap.round
-            ..color = tone.withValues(alpha: dark ? 0.55 : 0.70),
-        );
-        canvas.restore();
-      case ConnectionStatus.connected:
-        canvas.drawCircle(
-          center,
-          60 + 2.5 * breath,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.2
-            ..color = tone.withValues(alpha: dark ? 0.30 : 0.42),
-        );
-        canvas.drawCircle(
-          center,
-          74 + 3 * breath,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1
-            ..color = tone.withValues(alpha: dark ? 0.14 : 0.20),
-        );
-        for (var i = 0; i < 3; i++) {
-          final angle = phase * math.pi * 2 + i * math.pi * 2 / 3;
-          final dot = Offset(
-            center.dx + math.cos(angle) * 67,
-            center.dy + math.sin(angle) * 67,
-          );
-          canvas.drawCircle(
-            dot,
-            2.4,
-            Paint()..color = AppColors.brandSky.withValues(alpha: 0.75),
-          );
-        }
-      case ConnectionStatus.error:
-        for (var i = 0; i < 2; i++) {
-          canvas.drawCircle(
-            center,
-            58.0 + i * 16,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.2
-              ..color = tone.withValues(
-                alpha: (dark ? 0.30 : 0.24) * (1 - i * 0.4),
-              ),
-          );
-        }
-    }
-
-    // State-change pulse: one ring that sweeps outward from the button.
-    if (reveal < 1) {
-      canvas.drawCircle(
-        center,
-        50 + (maxR - 50) * reveal,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = tone.withValues(alpha: (1 - reveal) * 0.45),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _StatusAuraPainter oldDelegate) =>
-      oldDelegate.tone != tone ||
-      oldDelegate.dark != dark ||
-      oldDelegate.phase != phase ||
-      oldDelegate.reveal != reveal ||
-      oldDelegate.status != status;
-}
-
 // ---------------------------------------------------------------------------
 // Speed
 // ---------------------------------------------------------------------------
@@ -1096,6 +851,7 @@ class _SpeedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       child: Column(
@@ -1109,7 +865,7 @@ class _SpeedSection extends StatelessWidget {
                 child: _SpeedTile(
                   label: '上传',
                   icon: AppIconName.upload,
-                  color: AppColors.info,
+                  color: scheme.onSurface,
                   bytesPerSec: uploadBytesPerSec,
                   totalBytes: totalUploadBytes,
                   history: uploadHistory,
@@ -1157,15 +913,16 @@ class _SpeedTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.75),
-        borderRadius: BorderRadius.circular(16),
+        color: appSurfaceColor(context),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: appCardBorder(context), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              AppIcon(icon, size: 16, color: color),
+              AppIcon(icon, size: 15, color: color),
               const SizedBox(width: 5),
               Text(
                 label,
@@ -1174,6 +931,13 @@ class _SpeedTile extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                   color: scheme.onSurfaceVariant,
                 ),
+              ),
+              const Spacer(),
+              LevelBars(
+                active: bytesPerSec > 0,
+                level: (bytesPerSec / (512 * 1024)).clamp(0.0, 1.0),
+                height: 11,
+                color: color,
               ),
             ],
           ),
@@ -1274,7 +1038,7 @@ class _NodeCardState extends ConsumerState<_NodeCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    NodeNameLabel(
                       n == null ? '未选择节点' : localizedNodeName(n),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1311,13 +1075,7 @@ class _NodeCardState extends ConsumerState<_NodeCard> {
                             width: 52,
                             height: 22,
                             child: Center(
-                              child: SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              ),
+                              child: SignalReturnLoader(width: 24, height: 10),
                             ),
                           )
                         : DelayIndicator(node: n),
@@ -1419,7 +1177,7 @@ class _ActivityRow extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: Text(
+          child: NodeNameLabel(
             record.nodeName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -1481,13 +1239,8 @@ class _UnlockBanner extends StatelessWidget {
       child: AppCard(
         onTap: onTap,
         padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
-        gradient: LinearGradient(
-          colors: [
-            scheme.primary.withValues(alpha: 0.12),
-            scheme.tertiary.withValues(alpha: 0.05),
-          ],
-        ),
-        border: BorderSide(color: scheme.primary.withValues(alpha: 0.18)),
+        color: appSurfaceColor(context),
+        border: BorderSide(color: appStrongBorder(context), width: 1),
         child: Row(
           children: [
             Container(
@@ -1495,9 +1248,10 @@ class _UnlockBanner extends StatelessWidget {
               height: 34,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: scheme.primary.withValues(alpha: 0.14),
+                color: appCardColor(context),
+                border: Border.all(color: appCardBorder(context), width: 1),
               ),
-              child: AppIcon(AppIconName.key, size: 20),
+              child: const Center(child: AppIcon(AppIconName.key, size: 18)),
             ),
             const SizedBox(width: 10),
             Expanded(

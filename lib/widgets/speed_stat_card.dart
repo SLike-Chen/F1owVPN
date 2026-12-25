@@ -42,42 +42,35 @@ class AnimatedSpeedFigure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: bytesPerSec.toDouble()),
-      duration: AppMotion.figure,
-      curve: AppMotion.enter,
-      builder: (context, value, _) {
-        final figure = splitSpeed(value);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            OdometerText(
-              text: figure.value.toStringAsFixed(1),
-              style: TextStyle(
-                color: scheme.onSurface,
-                fontSize: numberSize,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.8,
-                height: 1.05,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(width: 3),
-            Text(
-              figure.unit,
-              style: TextStyle(
-                color: scheme.onSurfaceVariant,
-                fontSize: unitSize,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.1,
-                height: 1.05,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        );
-      },
+    final figure = splitSpeed(bytesPerSec);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        OdometerText(
+          text: figure.value.toStringAsFixed(1),
+          style: TextStyle(
+            color: scheme.onSurface,
+            fontSize: numberSize,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
+            height: 1.05,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(width: 3),
+        Text(
+          figure.unit,
+          style: TextStyle(
+            color: scheme.onSurfaceVariant,
+            fontSize: unitSize,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.1,
+            height: 1.05,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

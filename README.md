@@ -2,7 +2,7 @@
 
 > **Independent Android client for FlowVPN** — modern Flutter UI inspired by FlClash, with independent protocol backends and honest connection state reporting.
 
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/SLike-Chen/F1owVPN/releases)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue.svg)](https://github.com/SLike-Chen/F1owVPN/releases)
 [![Platform](https://img.shields.io/badge/platform-Android%20(minSdk%2026)-green.svg)](#build--development)
 [![Flutter](https://img.shields.io/badge/Flutter-3.38%2B-02569B.svg)](#build--development)
 [![License](https://img.shields.io/badge/license-MIT%20(own%20code)-yellow.svg)](LICENSE)
@@ -17,7 +17,7 @@
 
 **F1ow** (`com.f1ow.slike.app`) is an independent, open-source Android client for FlowVPN accounts. Its visual design takes inspiration from FlClash v0.9.3, while its entire networking and protocol layer is implemented independently — **no FlClash fork, no Mihomo / Clash Meta core**.
 
-The current release is **v1.2.0 (`1.2.0+12`)**, targeting Android `minSdk 26` / `targetSdk 36`.
+The current release is **v1.3.0 (`1.3.0+13`)**, targeting Android `minSdk 26` / `targetSdk 36`.
 
 ### Features
 
@@ -31,7 +31,7 @@ The current release is **v1.2.0 (`1.2.0+12`)**, targeting Android `minSdk 26` / 
 - **Quick Settings Tile & Network Auto-Reconnect** — Native Android `TileService` for toggling F1ow from the notification shade (syncing live state and node name), plus debounced automatic reconnect when switching between Wi-Fi and cellular networks.
 - **Privacy & Security** — Credentials and VPN passwords are stored via `flutter_secure_storage`; usernames and passwords are redacted before entering the log view.
 
-### Protocol Matrix (v1.2.0)
+### Protocol Matrix (v1.3.0)
 
 | Protocol | Transport | Status | Notes |
 |---|---|---|---|
@@ -92,7 +92,7 @@ Bundled third-party components (`openvpn_flutter` / `ics-openvpn`, `strongSwan 6
 
 **F1ow**（包名 `com.f1ow.slike.app`）是 FlowVPN 的独立开源 Android 客户端重构项目。界面视觉参考 FlClash v0.9.3，**协议内核与传输层完全独立实现**，不 Fork FlClash，也不引入 Mihomo / Clash Meta。
 
-当前正式版本：**v1.2.0（`1.2.0+12`）**，支持 Android `minSdk 26` / `targetSdk 36`，可与官方客户端及旧版包独立共存、互不覆盖。
+当前正式版本：**v1.3.0（`1.3.0+13`）**，支持 Android `minSdk 26` / `targetSdk 36`，可与官方客户端及旧版包独立共存、互不覆盖。
 
 ### 核心功能
 
@@ -106,7 +106,7 @@ Bundled third-party components (`openvpn_flutter` / `ics-openvpn`, `strongSwan 6
 - **下拉通知栏快捷开关 & 切网自动重连**：内置 Android `TileService` 实时同步连接状态与节点名，支持一键唤起切换；Wi-Fi 与蜂窝网络切换时自动防抖重连。
 - **隐私与安全**：账号及连接密码保存在 `flutter_secure_storage`；日志输出前自动对敏感信息脱敏。
 
-### 协议支持矩阵（v1.2.0）
+### 协议支持矩阵（v1.3.0）
 
 | 协议 | 传输方式 | 状态 | 说明 |
 |---|---|---|---|

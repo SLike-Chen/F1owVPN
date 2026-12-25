@@ -6,14 +6,14 @@ import 'package:material_ui/material_ui.dart';
 /// crisp 1px hairline borders, restrained luminance elevation, and physics-
 /// driven micro-interactions.
 abstract final class AppRadius {
-  static const double card = 18;
+  static const double card = 16;
   static const double block = 12;
   static const double chip = 10;
   static const double pill = 999;
 }
 
 abstract final class AppInfo {
-  static const String version = '1.2.0';
+  static const String version = '1.3.0';
 }
 
 abstract final class AppSpace {
@@ -71,33 +71,23 @@ abstract final class AppColors {
 }
 
 abstract final class AppShadows {
-  /// Minimal crisp shadow matching UI Moments (`0 1px 2px` + subtle `0 8px 20px`).
+  /// Ultra-crisp Swiss hairline elevation (no blurry gray halos).
   static List<BoxShadow> card(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     if (dark) {
       return const [
         BoxShadow(
-          color: Color(0x40000000),
-          blurRadius: 2,
+          color: Color(0x33000000),
+          blurRadius: 4,
           offset: Offset(0, 1),
-        ),
-        BoxShadow(
-          color: Color(0x2E000000),
-          blurRadius: 20,
-          offset: Offset(0, 8),
         ),
       ];
     }
     return const [
       BoxShadow(
-        color: Color(0x0D000000),
-        blurRadius: 2,
+        color: Color(0x0A000000),
+        blurRadius: 3,
         offset: Offset(0, 1),
-      ),
-      BoxShadow(
-        color: Color(0x0B000000),
-        blurRadius: 16,
-        offset: Offset(0, 6),
       ),
     ];
   }
