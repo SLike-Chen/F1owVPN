@@ -254,7 +254,7 @@ Future<Map<String, dynamic>?> _getJson(String url, Duration timeout) async {
   final client = HttpClient()..connectionTimeout = timeout;
   try {
     final request = await client.getUrl(Uri.parse(url)).timeout(timeout);
-    request.headers.set(HttpHeaders.userAgentHeader, 'F1ow/1.1.0 (Android)');
+    request.headers.set(HttpHeaders.userAgentHeader, 'F1ow/1.2.0 (Android)');
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     final response = await request.close().timeout(timeout);
     if (response.statusCode != 200) return null;

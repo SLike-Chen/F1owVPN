@@ -5,6 +5,7 @@ import '../../core/theme/design.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_icons.dart';
+import '../../widgets/ui_moments.dart';
 
 class SplitTunnelPage extends ConsumerStatefulWidget {
   const SplitTunnelPage({super.key, this.loader});
@@ -208,34 +209,50 @@ class _SplitTunnelPageState extends ConsumerState<SplitTunnelPage> {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: AppCard(
-                            padding: EdgeInsets.zero,
-                            child: SwitchListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 2,
-                              ),
-                              title: Text(
-                                app.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w600,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            onTap: () => ref
+                                .read(bypassPackagesProvider.notifier)
+                                .toggle(app.packageName),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        app.label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        app.packageName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              subtitle: Text(
-                                app.packageName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.onSurfaceVariant,
+                                const SizedBox(width: 12),
+                                InkSwitch(
+                                  value: checked,
+                                  onChanged: (_) => ref
+                                      .read(bypassPackagesProvider.notifier)
+                                      .toggle(app.packageName),
                                 ),
-                              ),
-                              value: checked,
-                              onChanged: (_) => ref
-                                  .read(bypassPackagesProvider.notifier)
-                                  .toggle(app.packageName),
+                              ],
                             ),
                           ),
                         );

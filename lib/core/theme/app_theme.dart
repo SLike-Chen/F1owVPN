@@ -5,84 +5,83 @@ import 'design.dart';
 
 const double kRadius = AppRadius.card;
 
-/// Two appearances, one brand colour. Light and dark share the same iOS-style
-/// neutral surfaces so the app reads as a native system app in both modes.
+/// UI Moments monochrome theme system: stark luminance contrast, 1px hairline
+/// borders, crisp typography, and zero decorative color clutter.
 ThemeData buildAppTheme({required Brightness brightness}) {
   final isDark = brightness == Brightness.dark;
-  final accent = isDark ? AppColors.accentDark : AppColors.accentLight;
-  final scheme = ColorScheme.fromSeed(seedColor: accent, brightness: brightness)
-      .copyWith(
-        primary: accent,
-        onPrimary: Colors.white,
-        primaryContainer: isDark
-            ? const Color(0xFF123A63)
-            : const Color(0xFFD9EBFF),
-        onPrimaryContainer: isDark
-            ? const Color(0xFFCFE6FF)
-            : const Color(0xFF0B3E8F),
-        secondary: isDark ? AppColors.brandSky : AppColors.brandSky,
-        onSecondary: Colors.white,
-        secondaryContainer: isDark
-            ? const Color(0xFF133A5E)
-            : const Color(0xFFE2F2FF),
-        onSecondaryContainer: isDark
-            ? const Color(0xFFBCE4FF)
-            : const Color(0xFF0A4B7A),
-        surface: isDark ? AppColors.cardDark : AppColors.cardLight,
-        onSurface: isDark ? const Color(0xFFF3F8FF) : const Color(0xFF10233F),
-        onSurfaceVariant: isDark
-            ? const Color(0xFF9CB4D0)
-            : const Color(0xFF637896),
-        outline: isDark ? const Color(0xFF6D86A4) : const Color(0xFF9DB0C9),
-        outlineVariant: isDark
-            ? const Color(0xFF2A4059)
-            : const Color(0xFFD3E1F2),
-        surfaceContainerHighest: isDark
-            ? AppColors.toneDark
-            : AppColors.toneLight,
-        error: AppColors.danger,
-        onError: Colors.white,
-        errorContainer: isDark
-            ? const Color(0xFF461B1F)
-            : const Color(0xFFFFE7E8),
-        onErrorContainer: isDark
-            ? const Color(0xFFFFC6C8)
-            : const Color(0xFF8F1D22),
-      );
+  final primary = isDark ? AppColors.accentDark : AppColors.accentLight;
+  final onPrimary = isDark ? AppColors.pageDark : AppColors.pageLight;
+  final pageColor = isDark ? AppColors.pageDark : AppColors.pageLight;
+  final cardColor = isDark ? AppColors.cardDark : AppColors.cardLight;
+  final surfaceColor = isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
+  final fieldColor = isDark ? AppColors.toneDark : AppColors.toneLight;
+  final fg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF18181B);
+  final fgMuted = isDark ? const Color(0xFF96969D) : const Color(0xFF6B6B72);
+  final outline = isDark ? const Color(0xFF6B6B72) : const Color(0xFF96969D);
+  final outlineVariant = isDark
+      ? const Color(0xFF27272A)
+      : const Color(0xFFE4E4E7);
+  final line = (isDark ? AppColors.separatorDark : AppColors.separatorLight)
+      .withValues(alpha: 0.09);
+  final lineStrong =
+      (isDark ? AppColors.separatorDark : AppColors.separatorLight)
+          .withValues(alpha: 0.20);
+
+  final scheme = ColorScheme.fromSeed(
+    seedColor: primary,
+    brightness: brightness,
+  ).copyWith(
+    primary: primary,
+    onPrimary: onPrimary,
+    primaryContainer: surfaceColor,
+    onPrimaryContainer: fg,
+    secondary: fgMuted,
+    onSecondary: onPrimary,
+    secondaryContainer: fieldColor,
+    onSecondaryContainer: fg,
+    surface: cardColor,
+    onSurface: fg,
+    onSurfaceVariant: fgMuted,
+    outline: outline,
+    outlineVariant: outlineVariant,
+    surfaceContainerHighest: fieldColor,
+    error: AppColors.danger,
+    onError: Colors.white,
+    errorContainer: isDark
+        ? const Color(0xFF331416)
+        : const Color(0xFFFFEBEB),
+    onErrorContainer: isDark
+        ? const Color(0xFFFFC1C4)
+        : const Color(0xFF9E1C21),
+  );
 
   final base = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     splashFactory: InkSparkle.splashFactory,
   );
-  final cardColor = isDark ? AppColors.cardDark : AppColors.cardLight;
-  final fieldColor = isDark ? AppColors.toneDark : AppColors.toneLight;
 
   TextStyle? title(TextStyle? style) => style?.copyWith(
     fontWeight: FontWeight.w700,
-    letterSpacing: -0.3,
+    letterSpacing: -0.4,
     color: scheme.onSurface,
   );
 
   return base.copyWith(
-    scaffoldBackgroundColor: isDark ? AppColors.pageDark : AppColors.pageLight,
-    canvasColor: isDark ? AppColors.pageDark : AppColors.pageLight,
+    scaffoldBackgroundColor: pageColor,
+    canvasColor: pageColor,
     cardTheme: CardThemeData(
       elevation: 0,
       color: cardColor,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
-        side: BorderSide(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : AppColors.brandDeep.withValues(alpha: 0.07),
-        ),
+        side: BorderSide(color: line),
       ),
       margin: EdgeInsets.zero,
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: isDark ? AppColors.pageDark : AppColors.pageLight,
+      backgroundColor: pageColor,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
@@ -95,24 +94,24 @@ ThemeData buildAppTheme({required Brightness brightness}) {
     navigationBarTheme: NavigationBarThemeData(
       height: 64,
       backgroundColor: cardColor,
-      indicatorColor: AppColors.brandSky.withValues(alpha: 0.16),
+      indicatorColor: fg.withValues(alpha: 0.10),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: fieldColor,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      fillColor: surfaceColor,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.block),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.block),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: line),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.block),
-        borderSide: BorderSide(color: accent, width: 1.5),
+        borderSide: BorderSide(color: primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.block),
@@ -127,6 +126,8 @@ ThemeData buildAppTheme({required Brightness brightness}) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: primary,
+        foregroundColor: onPrimary,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.block),
         ),
@@ -136,16 +137,17 @@ ThemeData buildAppTheme({required Brightness brightness}) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        foregroundColor: fg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.block),
         ),
-        side: BorderSide(color: scheme.outlineVariant),
+        side: BorderSide(color: lineStrong),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: accent,
+        foregroundColor: fg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.chip),
         ),
@@ -161,37 +163,45 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       ),
     ),
     dividerTheme: DividerThemeData(
-      color: isDark
-          ? AppColors.separatorDark.withValues(alpha: 0.6)
-          : AppColors.separatorLight.withValues(alpha: 0.12),
+      color: line,
       space: 1,
-      thickness: 0.6,
+      thickness: 1,
     ),
     listTileTheme: const ListTileThemeData(
       contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: primary),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
+      backgroundColor: isDark ? const Color(0xFF1F1F23) : const Color(0xFF18181B),
+      contentTextStyle: const TextStyle(color: Color(0xFFFAFAFA)),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.block),
+        side: BorderSide(color: lineStrong),
       ),
     ),
     chipTheme: base.chipTheme.copyWith(
+      backgroundColor: surfaceColor,
+      selectedColor: fg.withValues(alpha: isDark ? 0.14 : 0.10),
+      side: BorderSide(color: line),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: cardColor,
+      surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: lineStrong),
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: line),
       ),
       showDragHandle: true,
     ),

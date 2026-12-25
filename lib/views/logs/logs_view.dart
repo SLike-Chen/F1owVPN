@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +5,7 @@ import '../../core/theme/design.dart';
 import '../../models/log_entry.dart';
 import '../../providers/app_providers.dart';
 import '../../widgets/app_icons.dart';
+import '../../widgets/ui_moments.dart';
 
 class LogsView extends ConsumerWidget {
   const LogsView({super.key});
@@ -55,20 +55,15 @@ class LogsView extends ConsumerWidget {
                 ),
               ),
               const Spacer(),
-              _LogAction(
-                tooltip: '复制',
-                icon: AppIconName.copy,
-                onPressed: () {
-                  final text = logs
-                      .map(
-                        (e) =>
-                            '${e.timeText} [${e.levelTag}] ${e.source}: ${e.message}',
-                      )
-                      .join('\n');
-                  Clipboard.setData(ClipboardData(text: text));
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(const SnackBar(content: Text('日志已复制')));
-                },
+              InlineCopyButton(
+                label: '复制',
+                copiedLabel: '已复制',
+                textToCopy: logs
+                    .map(
+                      (e) =>
+                          '${e.timeText} [${e.levelTag}] ${e.source}: ${e.message}',
+                    )
+                    .join('\n'),
               ),
               const SizedBox(width: 8),
               _LogAction(

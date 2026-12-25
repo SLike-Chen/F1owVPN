@@ -9,6 +9,7 @@ import '../../providers/session_providers.dart';
 import '../../services/storage_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/app_icons.dart';
+import '../../widgets/ui_moments.dart';
 import '../../widgets/user_avatar.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
 import 'avatar_crop_page.dart';
@@ -80,6 +81,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     final bypassCount = ref.watch(
       bypassPackagesProvider.select((s) => s.length),
     );
+    final confirmDisconnect = ref.watch(confirmDisconnectProvider);
     final avatarPath = ref.watch(avatarPathProvider);
 
     return Center(
@@ -252,6 +254,19 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                       ),
                     );
                   },
+                ),
+                AppRow(
+                  title: '断开防误触',
+                  subtitle: '已连接时需向右滑动确认断开',
+                  icon: AppIconName.security,
+                  trailing: InkSwitch(
+                    value: confirmDisconnect,
+                    onChanged: (v) =>
+                        ref.read(confirmDisconnectProvider.notifier).set(v),
+                  ),
+                  onTap: () => ref
+                      .read(confirmDisconnectProvider.notifier)
+                      .set(!confirmDisconnect),
                 ),
                 Column(
                   children: [
@@ -608,6 +623,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
               Flexible(
                 child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -615,13 +631,39 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                         (ProbeScope.all, '全部节点', '检测列表中的全部节点，结果更全面'),
                         (ProbeScope.favorites, '仅收藏节点', '仅检测已收藏的节点与地区，速度更快'),
                       ])
-                        ListTile(
-                          title: Text(title),
-                          subtitle: Text(sub),
-                          trailing: scope == current
-                              ? const AppIcon(AppIconName.check, size: 18)
-                              : null,
-                          onTap: () => Navigator.pop(ctx, scope),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: PlanPickerCard(
+                            selected: scope == current,
+                            onTap: () => Navigator.pop(ctx, scope),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  title,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Theme.of(ctx).colorScheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  sub,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Theme.of(ctx)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -670,18 +712,55 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
               Flexible(
                 child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (final p in available)
-                        ListTile(
-                          leading: AppIcon(p.icon, size: 25),
-                          title: Text(p.label),
-                          subtitle: Text(p.shortSummary),
-                          trailing: p == current
-                              ? const AppIcon(AppIconName.check, size: 18)
-                              : null,
-                          onTap: () => Navigator.pop(ctx, p),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: PlanPickerCard(
+                            selected: p == current,
+                            onTap: () => Navigator.pop(ctx, p),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              children: [
+                                AppIcon(p.icon, size: 22),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        p.label,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Theme.of(ctx)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        p.shortSummary,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Theme.of(ctx)
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -723,15 +802,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('退出登录？'),
-        content: const Text('本机保存的账号凭据会被清除，节点缓存也会一并删除。'),
+        content: const Text('本机保存的账号凭据会被清除，节点缓存也会一并删除。长按下方按钮以确认退出。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('取消'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('退出'),
+          HoldToConfirmButton(
+            label: '长按退出登录',
+            destructive: true,
+            onConfirmed: () => Navigator.pop(ctx, true),
           ),
         ],
       ),

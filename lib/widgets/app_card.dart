@@ -92,7 +92,7 @@ class AppCard extends StatelessWidget {
               child: InkWell(
                 onTap: onTap,
                 borderRadius: shape,
-                splashColor: AppColors.brandSky.withValues(alpha: 0.10),
+                splashColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
                 highlightColor: Colors.transparent,
                 child: content,
               ),
@@ -134,15 +134,14 @@ class AppGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
+    final baseColor = color ?? appCardColor(context);
     final surface = DecoratedBox(
       decoration: BoxDecoration(
-        color: color,
-        gradient:
-            gradient ??
-            (color == null ? AppGradients.glass(context) : null),
+        color: gradient == null ? baseColor : null,
+        gradient: gradient,
         borderRadius: shape,
         border: Border.fromBorderSide(
-          border ?? BorderSide(color: appCardBorder(context)),
+          border ?? BorderSide(color: appCardBorder(context), width: 1),
         ),
       ),
       child: child,
@@ -254,7 +253,7 @@ class AppChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final fg = color ?? scheme.onSurfaceVariant;
-    final bg = background ?? fg.withValues(alpha: 0.10);
+    final bg = background ?? fg.withValues(alpha: 0.08);
     final content = Container(
       padding: EdgeInsets.symmetric(
         horizontal: dense ? 8 : 10,
@@ -263,6 +262,7 @@ class AppChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: fg.withValues(alpha: 0.16), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

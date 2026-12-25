@@ -12,6 +12,7 @@ import '../../widgets/app_card.dart';
 import '../../widgets/app_icons.dart';
 import '../../widgets/country_flag.dart';
 import '../../widgets/delay_indicator.dart';
+import '../../widgets/ui_moments.dart';
 
 class NodesView extends ConsumerStatefulWidget {
   const NodesView({super.key});
@@ -132,11 +133,7 @@ class _NodesViewState extends ConsumerState<NodesView> {
                     tooltip: _probing ? '正在测速' : '测试节点延迟',
                     onPressed: _probing ? null : _probeAll,
                     icon: _probing
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const SignalReturnLoader(width: 20, height: 10)
                         : const AppIcon(AppIconName.speed, size: 21),
                   ),
                   const SizedBox(width: 8),
@@ -628,10 +625,20 @@ class _NodeRow extends StatelessWidget {
                 InkWell(
                   onTap: onTap,
                   highlightColor: scheme.onSurface.withValues(alpha: 0.04),
-                  child: ColoredBox(
-                    color: selected
-                        ? scheme.primary.withValues(alpha: 0.06)
-                        : Colors.transparent,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? appSurfaceColor(context)
+                          : Colors.transparent,
+                      border: selected
+                          ? Border(
+                              left: BorderSide(
+                                color: scheme.primary,
+                                width: 2.5,
+                              ),
+                            )
+                          : null,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
                       child: Row(
@@ -675,12 +682,9 @@ class _NodeRow extends StatelessWidget {
                                       width: 60,
                                       height: 22,
                                       child: Center(
-                                        child: SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
+                                        child: SignalReturnLoader(
+                                          width: 26,
+                                          height: 10,
                                         ),
                                       ),
                                     )
@@ -690,9 +694,18 @@ class _NodeRow extends StatelessWidget {
                           _StarButton(active: favorite, onTap: onToggleFavorite),
                           Opacity(
                             opacity: selected ? 1 : 0,
-                            child: const AppIcon(
-                              AppIconName.checkCircle,
-                              size: 20,
+                            child: Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                color: scheme.primary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.check_rounded,
+                                size: 13,
+                                color: scheme.onPrimary,
+                              ),
                             ),
                           ),
                         ],

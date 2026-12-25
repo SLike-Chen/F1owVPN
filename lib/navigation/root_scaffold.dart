@@ -113,13 +113,16 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.fromLTRB(20, 0, 20, 10),
       child: SizedBox(
-        height: 64,
+        height: 62,
         child: AppGlassSurface(
-          radius: 28,
+          radius: 22,
+          color: appCardColor(context).withValues(alpha: 0.90),
+          border: BorderSide(color: appStrongBorder(context), width: 1),
           shadows: AppShadows.card(context),
           frosted: true,
           child: LayoutBuilder(
@@ -130,21 +133,20 @@ class _BottomBar extends StatelessWidget {
                   AnimatedPositioned(
                     duration: AppMotion.normal,
                     curve: AppMotion.enter,
-                    left: itemWidth * index + itemWidth * 0.16,
-                    width: itemWidth * 0.68,
-                    top: 8,
+                    left: itemWidth * index + itemWidth * 0.14,
+                    width: itemWidth * 0.72,
+                    top: 7,
                     height: 48,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            AppColors.brandSky.withValues(alpha: 0.22),
-                            AppColors.brandDeep.withValues(alpha: 0.10),
-                          ],
+                        color: scheme.onSurface.withValues(
+                          alpha: dark ? 0.11 : 0.08,
                         ),
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(
+                          color: appCardBorder(context),
+                          width: 1,
+                        ),
                       ),
                     ),
                   ),

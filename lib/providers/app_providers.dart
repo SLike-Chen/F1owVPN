@@ -755,6 +755,48 @@ class BypassPackagesController extends Notifier<Set<String>> {
 }
 
 // ----------------------------------------------------------------------------
+// Disconnect guard (swipe-to-confirm when enabled)
+// ----------------------------------------------------------------------------
+final confirmDisconnectProvider =
+    NotifierProvider<ConfirmDisconnectController, bool>(
+      ConfirmDisconnectController.new,
+    );
+
+class ConfirmDisconnectController extends Notifier<bool> {
+  @override
+  bool build() {
+    unawaited(_load());
+    return false;
+  }
+
+  Future<void> _load() async {
+    try {
+      final raw = await ref
+          .read(storageServiceProvider)
+          .readPref(StorageService.kConfirmDisconnect);
+      if (raw == 'true' || raw == '1') {
+        state = true;
+      } else if (raw == 'false' || raw == '0') {
+        state = false;
+      }
+    } catch (_) {}
+  }
+
+  void set(bool value) {
+    state = value;
+    unawaited(_persist(value));
+  }
+
+  Future<void> _persist(bool value) async {
+    try {
+      await ref
+          .read(storageServiceProvider)
+          .savePref(StorageService.kConfirmDisconnect, value ? 'true' : 'false');
+    } catch (_) {}
+  }
+}
+
+// ----------------------------------------------------------------------------
 // Connection controller (unified backend lifecycle)
 // ----------------------------------------------------------------------------
 final connectionProvider =

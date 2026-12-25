@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/design.dart';
 import 'app_card.dart';
+import 'ui_moments.dart';
 
 /// One decimal at every size keeps the figure from jumping around as the
 /// tunnel ramps up.
@@ -51,8 +52,8 @@ class AnimatedSpeedFigure extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(
-              figure.value.toStringAsFixed(1),
+            OdometerText(
+              text: figure.value.toStringAsFixed(1),
               style: TextStyle(
                 color: scheme.onSurface,
                 fontSize: numberSize,
@@ -66,7 +67,7 @@ class AnimatedSpeedFigure extends StatelessWidget {
             Text(
               figure.unit,
               style: TextStyle(
-                color: color.withValues(alpha: 0.85),
+                color: scheme.onSurfaceVariant,
                 fontSize: unitSize,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.1,
@@ -124,17 +125,8 @@ class SpeedStatCard extends StatelessWidget {
             ),
           ),
           Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    color.withValues(alpha: 0.05),
-                    color.withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
+            child: IgnorePointer(
+              child: const SizedBox.shrink(),
             ),
           ),
           Padding(
@@ -148,10 +140,14 @@ class SpeedStatCard extends StatelessWidget {
                       width: 24,
                       height: 24,
                       decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(8),
+                        color: appSurfaceColor(context),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(
+                          color: appCardBorder(context),
+                          width: 1,
+                        ),
                       ),
-                      child: Icon(icon, size: 14, color: color),
+                      child: Icon(icon, size: 13, color: scheme.onSurface),
                     ),
                     const SizedBox(width: 7),
                     Text(
@@ -162,6 +158,13 @@ class SpeedStatCard extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                         letterSpacing: 0.2,
                       ),
+                    ),
+                    const SizedBox(width: 6),
+                    LevelBars(
+                      active: bytesPerSec > 0,
+                      level: (bytesPerSec / (512 * 1024)).clamp(0.0, 1.0),
+                      height: 12,
+                      color: color,
                     ),
                     const Spacer(),
                     Text(

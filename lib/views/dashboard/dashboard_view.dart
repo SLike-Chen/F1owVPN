@@ -23,6 +23,7 @@ import '../../widgets/connect_button.dart';
 import '../../widgets/country_flag.dart';
 import '../../widgets/delay_indicator.dart';
 import '../../widgets/speed_stat_card.dart';
+import '../../widgets/ui_moments.dart';
 import '../../widgets/user_avatar.dart';
 import '../onboarding/vpn_unlock_sheet.dart';
 
@@ -320,51 +321,31 @@ class _ProtocolPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final foreground = selected ? scheme.primary : scheme.onSurfaceVariant;
-    return PressableScale(
-      pressedScale: 0.94,
-      child: Material(
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.11)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(11),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(11),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppIcon(
-                  protocol.icon,
-                  size: 16,
-                  muted: !selected,
-                  color: selected ? null : foreground,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  protocol.label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: foreground,
-                  ),
-                ),
-                if (selected) ...[
-                  const SizedBox(width: 4),
-                  AppIcon(
-                    AppIconName.check,
-                    size: 12,
-                    muted: true,
-                    color: foreground,
-                    strokeWidth: 2.0,
-                  ),
-                ],
-              ],
+    final foreground = selected ? scheme.onSurface : scheme.onSurfaceVariant;
+    return PlanPickerCard(
+      selected: selected,
+      onTap: onTap,
+      radius: 11,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIcon(
+            protocol.icon,
+            size: 16,
+            muted: !selected,
+            color: selected ? scheme.onSurface : foreground,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            protocol.label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: foreground,
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -439,13 +420,13 @@ class StatusHero extends ConsumerWidget {
 
     final busy = snapshot.busy;
     final tint = switch (snapshot.status) {
-      ConnectionStatus.connected => AppColors.brandSky,
+      ConnectionStatus.connected => AppColors.connected,
       ConnectionStatus.error => AppColors.danger,
       ConnectionStatus.unverified => AppColors.warning,
       ConnectionStatus.connecting ||
       ConnectionStatus.reconnecting ||
-      ConnectionStatus.disconnecting => AppColors.brandSky,
-      _ => dark ? const Color(0xFF6C86A5) : const Color(0xFF8CA2BF),
+      ConnectionStatus.disconnecting => scheme.onSurface,
+      _ => scheme.onSurfaceVariant,
     };
 
     final countryCode = (endpoint?.countryCode.isNotEmpty ?? false)
@@ -466,20 +447,13 @@ class StatusHero extends ConsumerWidget {
         final tone = animatedTint ?? tint;
         return AppCard(
           padding: EdgeInsets.zero,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: dark
-                ? [
-                    Color.lerp(appCardColor(context), tone, 0.10)!,
-                    appCardColor(context),
-                  ]
-                : [
-                    appCardColor(context),
-                    Color.lerp(appCardColor(context), tone, 0.06)!,
-                  ],
+          color: appCardColor(context),
+          border: BorderSide(
+            color: snapshot.status == ConnectionStatus.connected
+                ? AppColors.connected.withValues(alpha: dark ? 0.35 : 0.28)
+                : appStrongBorder(context),
+            width: 1,
           ),
-          border: BorderSide(color: tone.withValues(alpha: dark ? 0.18 : 0.10)),
           child: Stack(
             children: [
               Padding(
@@ -614,6 +588,17 @@ class StatusHero extends ConsumerWidget {
                                     ),
                                     const SizedBox(width: 6),
                                     _QualityChip(quality: endpoint?.quality),
+                                    if (!failed &&
+                                        endpoint != null &&
+                                        endpoint.ip.isNotEmpty) ...[
+                                      const SizedBox(width: 6),
+                                      InlineCopyButton(
+                                        textToCopy: endpoint.ip,
+                                        label: 'IP',
+                                        copiedLabel: '已复制',
+                                        compact: true,
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ],
@@ -688,20 +673,21 @@ class _StateChip extends StatelessWidget {
       curve: AppMotion.enter,
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: look.color.withValues(alpha: 0.13),
+        color: look.color.withValues(alpha: 0.11),
         borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: look.color.withValues(alpha: 0.22),
+          width: 1,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (busy)
-            SizedBox(
-              width: 10,
-              height: 10,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.6,
-                color: look.color,
-              ),
+            SignalReturnLoader(
+              width: 16,
+              height: 8,
+              color: look.color,
             )
           else
             PulseDot(color: look.color, active: look.live, size: 6),

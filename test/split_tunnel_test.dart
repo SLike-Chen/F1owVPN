@@ -1,6 +1,7 @@
 import 'package:f1ow/backends/protocol_backends.dart';
 import 'package:f1ow/providers/app_providers.dart';
 import 'package:f1ow/views/settings/split_tunnel_page.dart';
+import 'package:f1ow/widgets/ui_moments.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,7 +101,7 @@ void main() {
     expect(find.text('Maps'), findsNothing);
 
     // Toggle switch updates provider.
-    await tester.tap(find.byType(Switch).first);
+    await tester.tap(find.byType(InkSwitch).first);
     await tester.pumpAndSettle();
     expect(
       container.read(bypassPackagesProvider),
