@@ -137,58 +137,81 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = scheme.brightness == Brightness.dark;
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-      child: SizedBox(
-        height: 62,
-        child: AppGlassSurface(
-          radius: 22,
-          color: appCardColor(context).withValues(alpha: 0.90),
-          border: BorderSide(color: appStrongBorder(context), width: 1),
-          shadows: AppShadows.card(context),
-          frosted: true,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final itemWidth = constraints.maxWidth / 3;
-              return Stack(
-                children: [
-                  AnimatedPositioned(
-                    duration: AppMotion.normal,
-                    curve: AppMotion.enter,
-                    left: itemWidth * index + 8,
-                    width: itemWidth - 16,
-                    top: 6,
-                    height: 50,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: scheme.onSurface.withValues(
-                          alpha: dark ? 0.11 : 0.08,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: appCardBorder(context),
-                          width: 1,
+    final scrimColor = dark ? AppColors.pageDarkBottom : AppColors.pageLightBottom;
+    final barBg = dark
+        ? AppColors.cardDark.withValues(alpha: 0.84)
+        : AppColors.cardLight.withValues(alpha: 0.85);
+    final barBorder = dark
+        ? AppColors.separatorDark.withValues(alpha: 0.14)
+        : Colors.white.withValues(alpha: 0.92);
+    final activePillBg = dark ? AppColors.toneDark : AppColors.cardLight;
+    final activePillBorder = dark
+        ? AppColors.separatorDark.withValues(alpha: 0.14)
+        : AppColors.separatorLight.withValues(alpha: 0.06);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0.0, 0.42, 1.0],
+          colors: [
+            scrimColor.withValues(alpha: 0.0),
+            scrimColor.withValues(alpha: 0.78),
+            scrimColor,
+          ],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+        child: SizedBox(
+          height: 62,
+          child: AppGlassSurface(
+            radius: 22,
+            color: barBg,
+            border: BorderSide(color: barBorder, width: 1),
+            shadows: AppShadows.floating(context),
+            frosted: true,
+            blurSigma: dark ? 22 : 20,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final itemWidth = constraints.maxWidth / 3;
+                return Stack(
+                  children: [
+                    AnimatedPositioned(
+                      duration: AppMotion.normal,
+                      curve: AppMotion.enter,
+                      left: itemWidth * index + 6,
+                      width: itemWidth - 12,
+                      top: 6,
+                      height: 50,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: activePillBg,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: activePillBorder, width: 1),
+                          boxShadow: AppShadows.pill(context),
                         ),
                       ),
                     ),
-                  ),
-                  Row(
-                    children: [
-                      for (var i = 0; i < RootScaffold._items.length; i++)
-                        Expanded(
-                          child: _NavButton(
-                            item: RootScaffold._items[i],
-                            selected: i == index,
-                            color: scheme.primary,
-                            onTap: () => onSelect(i),
+                    Row(
+                      children: [
+                        for (var i = 0; i < RootScaffold._items.length; i++)
+                          Expanded(
+                            child: _NavButton(
+                              item: RootScaffold._items[i],
+                              selected: i == index,
+                              color: scheme.primary,
+                              onTap: () => onSelect(i),
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                ],
-              );
-            },
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

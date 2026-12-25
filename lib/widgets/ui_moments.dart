@@ -911,6 +911,7 @@ class PlanPickerCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     this.radius = AppRadius.block,
+    this.filled = false,
   });
 
   final bool selected;
@@ -918,37 +919,43 @@ class PlanPickerCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final borderColor = selected ? scheme.primary : appCardBorder(context);
-    final bgColor = selected ? appCardColor(context) : appSurfaceColor(context);
+    final borderColor = selected
+        ? scheme.primary
+        : appRecessedBorder(context);
+    final bgColor = selected
+        ? (filled ? scheme.primary : appCardColor(context))
+        : appSurfaceColor(context);
 
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Material(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(radius),
-          child: InkWell(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onTap();
-            },
+        AnimatedContainer(
+          duration: AppMotion.fast,
+          curve: AppMotion.enter,
+          decoration: BoxDecoration(
+            color: bgColor,
             borderRadius: BorderRadius.circular(radius),
-            child: AnimatedContainer(
-              duration: AppMotion.fast,
-              curve: AppMotion.enter,
-              padding: padding,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(radius),
-                border: Border.all(
-                  color: borderColor,
-                  width: selected ? 1.5 : 1.0,
-                ),
-              ),
-              child: child,
+            border: Border.all(
+              color: borderColor,
+              width: selected ? (filled ? 1.0 : 1.5) : 1.0,
+            ),
+            boxShadow: selected ? AppShadows.pill(context) : const [],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(radius),
+            child: InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onTap();
+              },
+              borderRadius: BorderRadius.circular(radius),
+              child: Padding(padding: padding, child: child),
             ),
           ),
         ),
@@ -961,7 +968,7 @@ class PlanPickerCard extends StatelessWidget {
                 width: 16,
                 height: 16,
                 decoration: BoxDecoration(
-                  color: scheme.primary,
+                  color: filled ? AppColors.connected : scheme.primary,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: appCardColor(context),
@@ -971,7 +978,7 @@ class PlanPickerCard extends StatelessWidget {
                 child: Icon(
                   Icons.check_rounded,
                   size: 10,
-                  color: scheme.onPrimary,
+                  color: filled ? Colors.white : scheme.onPrimary,
                 ),
               ),
             ),

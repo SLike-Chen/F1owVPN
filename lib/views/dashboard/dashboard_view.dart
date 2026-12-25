@@ -265,8 +265,13 @@ class _ProtocolCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const AppIcon(AppIconName.protocol, size: 19),
-              const SizedBox(width: 6),
+              const AppIconBadge(
+                icon: AppIconName.protocol,
+                size: 28,
+                radius: 8,
+                iconSize: 16,
+              ),
+              const SizedBox(width: 9),
               Text(
                 '协议',
                 style: TextStyle(
@@ -337,9 +342,10 @@ class _ProtocolPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final foreground = selected ? scheme.onSurface : scheme.onSurfaceVariant;
+    final foreground = selected ? scheme.onPrimary : scheme.onSurfaceVariant;
     return PlanPickerCard(
       selected: selected,
+      filled: true,
       onTap: onTap,
       radius: 11,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -351,7 +357,7 @@ class _ProtocolPill extends StatelessWidget {
             protocol.icon,
             size: 15,
             muted: !selected,
-            color: selected ? scheme.onSurface : foreground,
+            color: foreground,
           ),
           const SizedBox(width: 5),
           Flexible(
@@ -462,23 +468,36 @@ class StatusHero extends ConsumerWidget {
 
     return AppCard(
       padding: EdgeInsets.zero,
-      color: appCardColor(context),
+      gradient: AppGradients.hero(context, connected: connected),
+      shadows: AppShadows.hero(context, connected: connected),
       border: BorderSide(
-        color: snapshot.status == ConnectionStatus.connected
-            ? AppColors.connected.withValues(alpha: dark ? 0.42 : 0.34)
-            : appStrongBorder(context),
+        color: connected
+            ? AppColors.connected.withValues(alpha: dark ? 0.30 : 0.28)
+            : appCardBorder(context),
         width: 1,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top header bar: status + inline copy IP pinned cleanly top-right.
+          // Top header bar: status badge + inline copy IP pinned cleanly top-right.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 14, 11),
+            padding: const EdgeInsets.fromLTRB(16, 14, 14, 10),
             child: Row(
               children: [
-                AppIcon(AppIconName.status, size: 18, color: tint),
-                const SizedBox(width: 7),
+                AppIconBadge(
+                  icon: AppIconName.status,
+                  size: 28,
+                  radius: 8,
+                  iconSize: 16,
+                  color: tint,
+                  backgroundColor: connected
+                      ? AppColors.connected.withValues(alpha: dark ? 0.16 : 0.12)
+                      : null,
+                  borderColor: connected
+                      ? AppColors.connected.withValues(alpha: 0.22)
+                      : null,
+                ),
+                const SizedBox(width: 9),
                 Text(
                   '状态',
                   style: TextStyle(
@@ -501,10 +520,10 @@ class StatusHero extends ConsumerWidget {
               ],
             ),
           ),
-          Divider(height: 1, thickness: 1, color: appCardBorder(context)),
-          // Middle stage: clean separation between endpoint info and Breath Orb.
+          Divider(height: 1, thickness: 1, color: appSeparatorColor(context)),
+          // Middle stage: clean separation between endpoint info and tactile orb.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+            padding: const EdgeInsets.fromLTRB(16, 15, 14, 15),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -598,18 +617,25 @@ class StatusHero extends ConsumerWidget {
               ],
             ),
           ),
-          Divider(height: 1, thickness: 1, color: appCardBorder(context)),
-          // Bottom caption bar matching UI Moments card footers.
-          ColoredBox(
-            color: appSurfaceColor(context),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 11, 16, 13),
+          // Bottom L2 recessed capsule bar for duration + organization.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              decoration: BoxDecoration(
+                color: appSurfaceColor(context),
+                borderRadius: BorderRadius.circular(AppRadius.block),
+                border: Border.all(
+                  color: appRecessedBorder(context),
+                  width: 1,
+                ),
+              ),
               child: IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      width: 86,
+                      width: 82,
                       child: _Metric(
                         label: '运行时长',
                         value: connected
@@ -622,7 +648,7 @@ class StatusHero extends ConsumerWidget {
                       thickness: 1,
                       indent: 2,
                       endIndent: 2,
-                      color: appCardBorder(context),
+                      color: appSeparatorColor(context),
                     ),
                     Expanded(
                       child: GestureDetector(
@@ -963,7 +989,7 @@ class _SpeedTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: appSurfaceColor(context),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: appCardBorder(context), width: 1),
+        border: Border.all(color: appRecessedBorder(context), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1066,8 +1092,13 @@ class _NodeCardState extends ConsumerState<_NodeCard> {
         children: [
           Row(
             children: [
-              const AppIcon(AppIconName.node, size: 19),
-              const SizedBox(width: 6),
+              const AppIconBadge(
+                icon: AppIconName.node,
+                size: 28,
+                radius: 8,
+                iconSize: 16,
+              ),
+              const SizedBox(width: 9),
               Text(
                 '节点',
                 style: TextStyle(

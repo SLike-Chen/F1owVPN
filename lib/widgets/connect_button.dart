@@ -332,7 +332,7 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
                           ),
                         ),
 
-                      // Core Orb.
+                      // Core Orb with tactile radial surface + physical drop shadow.
                       AnimatedScale(
                         scale: _pressed ? 0.90 : orbScale,
                         duration: _pressed
@@ -346,15 +346,33 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
                             height: core,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: tone,
+                              gradient: _orbGradient(
+                                context,
+                                snapshot.status,
+                                tone,
+                              ),
                               border: Border.all(
-                                color: tone,
+                                color: Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? Colors.white.withValues(alpha: 0.24)
+                                    : Colors.white.withValues(alpha: 0.14),
                                 width: 1.0,
                               ),
-                              boxShadow: AppShadows.glow(
-                                connected ? AppColors.connected : tone,
-                                connected ? 0.34 : 0.0,
-                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? 0.48
+                                        : 0.24,
+                                  ),
+                                  blurRadius: 14,
+                                  spreadRadius: -2,
+                                  offset: const Offset(0, 6),
+                                ),
+                                if (connected)
+                                  ...AppShadows.glow(AppColors.connected, 0.55),
+                              ],
                             ),
                             child: Center(
                               child: Column(
@@ -427,6 +445,39 @@ class _ConnectButtonState extends ConsumerState<ConnectButton>
           ),
         ),
       ),
+    );
+  }
+
+  static RadialGradient _orbGradient(
+    BuildContext context,
+    ConnectionStatus status,
+    Color tone,
+  ) {
+    if (status == ConnectionStatus.error ||
+        status == ConnectionStatus.unverified) {
+      return RadialGradient(
+        center: const Alignment(-0.28, -0.32),
+        radius: 1.05,
+        colors: [
+          Color.lerp(tone, Colors.white, 0.16)!,
+          tone,
+          Color.lerp(tone, Colors.black, 0.18)!,
+        ],
+      );
+    }
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (dark) {
+      return const RadialGradient(
+        center: Alignment(-0.28, -0.32),
+        radius: 1.05,
+        colors: [Color(0xFFFFFFFF), Color(0xFFDCE3EE)],
+      );
+    }
+    return const RadialGradient(
+      center: Alignment(-0.28, -0.32),
+      radius: 1.05,
+      stops: [0.0, 0.58, 1.0],
+      colors: [Color(0xFF2B3445), Color(0xFF111827), Color(0xFF090D16)],
     );
   }
 

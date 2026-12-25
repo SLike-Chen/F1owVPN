@@ -83,16 +83,16 @@ class AppIconPalette {
     final dark = Theme.of(context).brightness == Brightness.dark;
     if (dark) {
       return const AppIconPalette(
-        line: Color(0xFFFAFAFA),
-        accent: Color(0xFFA1A1AA),
-        soft: Color(0xFF222225),
+        line: Color(0xFFF1F5F9),
+        accent: Color(0xFF8B9BB4),
+        soft: Color(0xFF1B2230),
         danger: AppColors.danger,
       );
     }
     return const AppIconPalette(
-      line: Color(0xFF18181B),
-      accent: Color(0xFF6B6B72),
-      soft: Color(0xFFE7E7E9),
+      line: Color(0xFF111827),
+      accent: Color(0xFF64748B),
+      soft: Color(0xFFEFF3F8),
       danger: AppColors.danger,
     );
   }

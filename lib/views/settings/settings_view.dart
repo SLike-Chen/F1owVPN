@@ -428,7 +428,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     children: [
                       Row(
                         children: [
-                          const AppIcon(AppIconName.theme, size: 19),
+                          const AppIconBadge(
+                            icon: AppIconName.theme,
+                            size: 32,
+                            radius: 10,
+                            iconSize: 18,
+                          ),
                           const SizedBox(width: 10),
                           Text(
                             '主题',
@@ -441,7 +446,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       _ThemeSegmented(
                         mode: mode,
                         onChanged: (value) =>
@@ -907,7 +912,7 @@ class _ThemeSegmented extends StatelessWidget {
           decoration: BoxDecoration(
             color: appSurfaceColor(context),
             borderRadius: BorderRadius.circular(AppRadius.chip),
-            border: Border.all(color: appCardBorder(context), width: 1),
+            border: Border.all(color: appRecessedBorder(context), width: 1),
           ),
           child: Stack(
             children: [
@@ -922,7 +927,8 @@ class _ThemeSegmented extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: dark ? AppColors.toneDark : AppColors.cardLight,
                     borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: appStrongBorder(context), width: 1),
+                    border: Border.all(color: appCardBorder(context), width: 1),
+                    boxShadow: AppShadows.pill(context),
                   ),
                 ),
               ),

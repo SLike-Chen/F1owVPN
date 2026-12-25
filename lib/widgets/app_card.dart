@@ -120,6 +120,7 @@ class AppGlassSurface extends StatelessWidget {
     this.shadows,
     this.clipBehavior = Clip.antiAlias,
     this.frosted = false,
+    this.blurSigma = 16,
   });
 
   final Widget child;
@@ -130,15 +131,20 @@ class AppGlassSurface extends StatelessWidget {
   final List<BoxShadow>? shadows;
   final Clip clipBehavior;
   final bool frosted;
+  final double blurSigma;
 
   @override
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final effectiveGradient =
+        gradient ??
+        ((color == null && !frosted && dark) ? AppGradients.glass(context) : null);
     final baseColor = color ?? appCardColor(context);
     final surface = DecoratedBox(
       decoration: BoxDecoration(
-        color: gradient == null ? baseColor : null,
-        gradient: gradient,
+        color: effectiveGradient == null ? baseColor : null,
+        gradient: effectiveGradient,
         borderRadius: shape,
         border: Border.fromBorderSide(
           border ?? BorderSide(color: appCardBorder(context), width: 1),
@@ -157,7 +163,10 @@ class AppGlassSurface extends StatelessWidget {
           clipBehavior: clipBehavior,
           child: frosted
               ? BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  filter: ImageFilter.blur(
+                    sigmaX: blurSigma,
+                    sigmaY: blurSigma,
+                  ),
                   child: surface,
                 )
               : surface,
@@ -167,8 +176,50 @@ class AppGlassSurface extends StatelessWidget {
   }
 }
 
-/// Title row for a card. Glyphs stay as bare line icons so every section
-/// header (status, speed, node, protocol, activity) shares one visual rhythm.
+/// Soft rounded icon backdrop unifying card headers (28×28, r8) and settings
+/// list rows (32×32, r10).
+class AppIconBadge extends StatelessWidget {
+  const AppIconBadge({
+    super.key,
+    required this.icon,
+    this.size = 28,
+    this.radius = 8,
+    this.iconSize = 16,
+    this.color,
+    this.backgroundColor,
+    this.borderColor,
+  });
+
+  final AppIconName icon;
+  final double size;
+  final double radius;
+  final double iconSize;
+  final Color? color;
+  final Color? backgroundColor;
+  final Color? borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: backgroundColor ?? appBadgeColor(context),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: borderColor ?? appCardBorder(context),
+          width: 1,
+        ),
+      ),
+      child: Center(
+        child: AppIcon(icon, size: iconSize, color: color),
+      ),
+    );
+  }
+}
+
+/// Title row for a card. Every section header glyph sits inside a soft rounded
+/// [AppIconBadge] for consistent visual rhythm.
 class AppCardHeader extends StatelessWidget {
   const AppCardHeader({
     super.key,
@@ -188,12 +239,18 @@ class AppCardHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = tint ?? scheme.onSurfaceVariant;
+    final color = tint ?? scheme.onSurface;
     return Row(
       children: [
         if (icon != null) ...[
-          AppIcon(icon!, size: 20, color: color),
-          const SizedBox(width: 7),
+          AppIconBadge(
+            icon: icon!,
+            size: 28,
+            radius: 8,
+            iconSize: 16,
+            color: color,
+          ),
+          const SizedBox(width: 9),
         ],
         Expanded(
           child: Column(
@@ -422,7 +479,7 @@ class AppGroup extends StatelessWidget {
     this.header,
     this.footer,
     this.padding = EdgeInsets.zero,
-    this.dividerIndent = 48,
+    this.dividerIndent = 58,
   });
 
   final List<Widget> children;
@@ -516,16 +573,24 @@ class AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final tint = destructive ? scheme.error : (iconColor ?? scheme.primary);
+    final tint = destructive ? scheme.error : (iconColor ?? scheme.onSurface);
     final content = Padding(
       padding: padding,
       child: Row(
         children: [
           if (icon != null) ...[
-            SizedBox(
-              width: 32,
-              height: 32,
-              child: Center(child: AppIcon(icon!, size: 26, color: tint)),
+            AppIconBadge(
+              icon: icon!,
+              size: 32,
+              radius: 10,
+              iconSize: 18,
+              color: tint,
+              backgroundColor: destructive
+                  ? scheme.error.withValues(alpha: 0.10)
+                  : null,
+              borderColor: destructive
+                  ? scheme.error.withValues(alpha: 0.16)
+                  : null,
             ),
             const SizedBox(width: 10),
           ],

@@ -5,27 +5,31 @@ import 'design.dart';
 
 const double kRadius = AppRadius.card;
 
-/// UI Moments monochrome theme system: stark luminance contrast, 1px hairline
-/// borders, crisp typography, and zero decorative color clutter.
+/// Slate Editorial Depth theme system: four-tier spatial hierarchy (L0 -> L3),
+/// cool slate canvas, crisp white/slate cards, recessed slots, and restrained
+/// semantic accents.
 ThemeData buildAppTheme({required Brightness brightness}) {
   final isDark = brightness == Brightness.dark;
   final primary = isDark ? AppColors.accentDark : AppColors.accentLight;
-  final onPrimary = isDark ? AppColors.pageDark : AppColors.pageLight;
+  final onPrimary = isDark ? const Color(0xFF0F172A) : const Color(0xFFFFFFFF);
   final pageColor = isDark ? AppColors.pageDark : AppColors.pageLight;
   final cardColor = isDark ? AppColors.cardDark : AppColors.cardLight;
   final surfaceColor = isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
   final fieldColor = isDark ? AppColors.toneDark : AppColors.toneLight;
-  final fg = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF18181B);
-  final fgMuted = isDark ? const Color(0xFF96969D) : const Color(0xFF6B6B72);
-  final outline = isDark ? const Color(0xFF6B6B72) : const Color(0xFF96969D);
+  final fg = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF111827);
+  final fgMuted = isDark ? const Color(0xFF8B9BB4) : const Color(0xFF64748B);
+  final outline = isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
   final outlineVariant = isDark
-      ? const Color(0xFF27272A)
-      : const Color(0xFFE4E4E7);
+      ? const Color(0xFF1E293B)
+      : const Color(0xFFE2E8F0);
   final line = (isDark ? AppColors.separatorDark : AppColors.separatorLight)
-      .withValues(alpha: 0.09);
+      .withValues(alpha: isDark ? 0.10 : 0.06);
+  final recessedLine =
+      (isDark ? AppColors.separatorDark : AppColors.separatorLight)
+          .withValues(alpha: isDark ? 0.07 : 0.06);
   final lineStrong =
       (isDark ? AppColors.separatorDark : AppColors.separatorLight)
-          .withValues(alpha: 0.20);
+          .withValues(alpha: isDark ? 0.16 : 0.12);
 
   final scheme = ColorScheme.fromSeed(
     seedColor: primary,
@@ -103,11 +107,11 @@ ThemeData buildAppTheme({required Brightness brightness}) {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.block),
-        borderSide: BorderSide(color: line),
+        borderSide: BorderSide(color: recessedLine),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.block),
-        borderSide: BorderSide(color: line),
+        borderSide: BorderSide(color: recessedLine),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(AppRadius.block),

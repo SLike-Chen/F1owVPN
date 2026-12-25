@@ -202,12 +202,17 @@ class _NodesViewState extends ConsumerState<NodesView> {
                 decoration: InputDecoration(
                   hintText: '搜索节点',
                   prefixIconConstraints: const BoxConstraints(
-                    minWidth: 42,
-                    minHeight: 42,
+                    minWidth: 40,
+                    minHeight: 40,
                   ),
-                  prefixIcon: const Center(
+                  prefixIcon: Center(
                     widthFactor: 1.0,
-                    child: AppIcon(AppIconName.search, size: 18, muted: true),
+                    child: AppIcon(
+                      AppIconName.search,
+                      size: 17,
+                      color: scheme.onSurfaceVariant,
+                      muted: true,
+                    ),
                   ),
                   isDense: true,
                   suffixIcon: _query.isEmpty
@@ -623,6 +628,10 @@ class _NodeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final selectedBg = dark
+        ? AppColors.separatorDark.withValues(alpha: 0.10)
+        : const Color(0xFFF1F5F9);
     final radius = BorderRadius.vertical(
       top: isFirst ? const Radius.circular(AppRadius.card) : Radius.zero,
       bottom: isLast ? const Radius.circular(AppRadius.card) : Radius.zero,
@@ -646,13 +655,20 @@ class _NodeRow extends StatelessWidget {
                 InkWell(
                   onTap: onTap,
                   highlightColor: scheme.onSurface.withValues(alpha: 0.04),
-                  child: ColoredBox(
-                    color: selected
-                        ? appSurfaceColor(context)
-                        : Colors.transparent,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
-                      child: Row(
+                  child: Padding(
+                    padding: selected
+                        ? const EdgeInsets.symmetric(horizontal: 6, vertical: 3)
+                        : EdgeInsets.zero,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: selected ? selectedBg : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
+                        padding: selected
+                            ? const EdgeInsets.fromLTRB(8, 7, 6, 7)
+                            : const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                        child: Row(
                         children: [
                           GestureDetector(
                             onLongPress: onToggleCountry,
@@ -731,6 +747,7 @@ class _NodeRow extends StatelessWidget {
                         ],
                       ),
                     ),
+                  ),
                   ),
                 ),
                 if (showDivider)
